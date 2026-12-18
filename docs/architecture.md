@@ -81,7 +81,7 @@ FNV-1a is an accidental-corruption check, not a cryptographic integrity or authe
 
 `commons-transport` implements a request/response protocol over TCP for key-value operations.
 
-- Frames use a 32-bit little-endian payload length followed by UTF-8 JSON.
+- Protocol version 1 uses a 32-bit little-endian payload length followed by a UTF-8 JSON envelope.
 - Maximum request or response frame size is 1 MiB.
 - Operations: put, get, delete and prefix scan.
 - Each request uses one connection; client read/write timeouts default to five seconds.
