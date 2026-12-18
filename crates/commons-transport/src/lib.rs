@@ -316,6 +316,10 @@ mod tests {
         assert_eq!(client.get("users/1").unwrap(), None);
         client.put("nullable", Value::Null).unwrap();
         assert_eq!(client.get("nullable").unwrap(), Some(Value::Null));
+        assert!(matches!(
+            client.put("", json!(0)),
+            Err(TransportError::Remote(_))
+        ));
 
         shutdown.store(true, Ordering::Release);
         server.join().unwrap();
@@ -333,6 +337,35 @@ mod tests {
             listener, &path, 1, 1, Arc::new(AtomicBool::new(true))
         );
         assert!(matches!(result, Err(TransportError::NonLoopbackBind)));
+    }
+
+
+    #[test]
+    fn rejects_unsupported_protocol_versions() {
+        let path = temp_path();
+        let (address, shutdown, server) = start_server(&path);
+        let mut stream = TcpStream::connect(address).unwrap();
+        let envelope = RequestEnvelope {
+            version: PROTOCOL_VERSION + 1,
+            request: Request::Get {
+                key: "missing".to_owned(),
+            },
+        };
+        let payload = serde_json::to_vec(&envelope).unwrap();
+        write_frame(&mut stream, &payload).unwrap();
+
+        let response: Response =
+            serde_json::from_slice(&read_frame(&mut stream).unwrap()).unwrap();
+        assert!(!response.ok);
+        assert!(response
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("unsupported protocol version"));
+
+        shutdown.store(true, Ordering::Release);
+        server.join().unwrap();
+        fs::remove_file(path).unwrap();
     }
 
     #[test]
