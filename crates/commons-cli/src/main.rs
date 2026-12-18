@@ -1,6 +1,10 @@
 use commons_core::{DurableJournal, EventJournal, NewEvent, Topic};
 use commons_kv::KvStore;
 use commons_runtime::WorkerPool;
+use commons_transport::{KvClient, KvServer};
+use std::net::{SocketAddr, TcpListener};
+use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
 use serde_json::json;
 use std::process::ExitCode;
 
@@ -51,6 +55,32 @@ fn main() -> ExitCode {
             kv_scan(&path, &prefix)
         })(),
         "runtime-demo" => run_runtime_demo(),
+        "kv-serve" => (|| {
+            let address = required_arg(&mut args, "loopback bind address")?;
+            let path = required_arg(&mut args, "database path")?;
+            kv_serve(&address, &path)
+        })(),
+        "kv-remote-put" => (|| {
+            let address = required_arg(&mut args, "server address")?;
+            let key = required_arg(&mut args, "key")?;
+            let value = required_arg(&mut args, "JSON value")?;
+            kv_remote_put(&address, &key, &value)
+        })(),
+        "kv-remote-get" => (|| {
+            let address = required_arg(&mut args, "server address")?;
+            let key = required_arg(&mut args, "key")?;
+            kv_remote_get(&address, &key)
+        })(),
+        "kv-remote-delete" => (|| {
+            let address = required_arg(&mut args, "server address")?;
+            let key = required_arg(&mut args, "key")?;
+            kv_remote_delete(&address, &key)
+        })(),
+        "kv-remote-scan" => (|| {
+            let address = required_arg(&mut args, "server address")?;
+            let prefix = required_arg(&mut args, "key prefix")?;
+            kv_remote_scan(&address, &prefix)
+        })(),
         "help" | "--help" | "-h" => {
             print_help();
             Ok(())
@@ -151,6 +181,66 @@ fn kv_scan(path: &str, prefix: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn parse_socket_address(value: &str) -> Result<SocketAddr, String> {
+    value.parse().map_err(|error| format!("invalid socket address: {error}"))
+}
+
+fn kv_serve(address: &str, path: &str) -> Result<(), String> {
+    let address = parse_socket_address(address)?;
+    let listener = TcpListener::bind(address).map_err(|error| error.to_string())?;
+    let actual = listener.local_addr().map_err(|error| error.to_string())?;
+    println!("COMMONS KV listening on {actual} (loopback only)");
+    println!("Press Ctrl+C to stop.");
+    KvServer::serve_until(
+        listener,
+        path,
+        4,
+        128,
+        Arc::new(AtomicBool::new(false)),
+    )
+    .map_err(|error| error.to_string())
+}
+
+fn remote_client(address: &str) -> Result<KvClient, String> {
+    Ok(KvClient::new(parse_socket_address(address)?))
+}
+
+fn kv_remote_put(address: &str, key: &str, value_json: &str) -> Result<(), String> {
+    let value = serde_json::from_str(value_json)
+        .map_err(|error| format!("invalid JSON value: {error}"))?;
+    let sequence = remote_client(address)?
+        .put(key, value)
+        .map_err(|error| error.to_string())?;
+    println!("stored {key} at remote journal sequence {sequence}");
+    Ok(())
+}
+
+fn kv_remote_get(address: &str, key: &str) -> Result<(), String> {
+    match remote_client(address)?.get(key).map_err(|error| error.to_string())? {
+        Some(value) => println!("{value}"),
+        None => println!("null"),
+    }
+    Ok(())
+}
+
+fn kv_remote_delete(address: &str, key: &str) -> Result<(), String> {
+    let removed = remote_client(address)?
+        .delete(key)
+        .map_err(|error| error.to_string())?;
+    println!("{}", if removed { "deleted" } else { "not found" });
+    Ok(())
+}
+
+fn kv_remote_scan(address: &str, prefix: &str) -> Result<(), String> {
+    for (key, value) in remote_client(address)?
+        .scan_prefix(prefix)
+        .map_err(|error| error.to_string())?
+    {
+        println!("{key}\\t{value}");
+    }
+    Ok(())
+}
+
 fn run_runtime_demo() -> Result<(), String> {
     let pool = WorkerPool::new(2, 8).map_err(|error| error.to_string())?;
     let sum = pool
@@ -223,6 +313,11 @@ fn print_help() {
     println!("  kv-delete <file> <key>");
     println!("  kv-scan <file> <prefix>");
     println!("  runtime-demo  Run bounded parallel tasks");
+    println!("  kv-serve <127.0.0.1:7000> <file>");
+    println!("  kv-remote-put <address> <key> <json>");
+    println!("  kv-remote-get <address> <key>");
+    println!("  kv-remote-delete <address> <key>");
+    println!("  kv-remote-scan <address> <prefix>");
     println!("  version       Print CLI version");
     println!("  help          Print this message");
 }
