@@ -15,7 +15,8 @@ COMMONS is a Rust monorepo for infrastructure components that can be composed, t
 | `commons-core` | Validated topics, event model, ordered in-memory journal | Process-local journal is not persistent |
 | `DurableJournal` | Length-prefixed JSON frames, FNV-1a checksums, synchronous append and recovery | Single writer; local filesystem; no replication |
 | `commons-kv` | Ordered key-value index, put/get/delete and prefix scan | JSON values; no transactions or compaction |
-| `commons` CLI | Journal operations and key-value commands | Uses the same library APIs |
+| `commons-runtime` | Bounded worker pool, backpressure and panic isolation | Fixed worker count; synchronous task submission |
+| `commons` CLI | Journal, key-value and worker-runtime commands | Uses the same library APIs |
 | CI workflow | Formatting, Clippy and workspace tests | Workflow is configured; latest code still needs a successful run |
 
 ## Quick start
@@ -27,6 +28,7 @@ git clone https://github.com/vantacorehq/COMMONS.git
 cd COMMONS
 cargo test --workspace
 cargo run -p commons-cli -- inspect
+cargo run -p commons-cli -- runtime-demo
 ```
 
 ### Durable event journal
@@ -49,6 +51,16 @@ cargo run -p commons-cli -- kv-delete ./data.wal users/42
 
 The key-value engine rebuilds its sorted index by replaying the journal. Mutations are synchronized before the index is changed. Prefix scans are lexicographically ordered.
 
+### Bounded worker runtime
+
+The `commons-runtime` crate provides a fixed-size worker pool with a bounded submission queue. Queue saturation is returned as an explicit error, task panics are isolated, and each task returns a joinable result.
+
+```bash
+cargo run -p commons-cli -- runtime-demo
+```
+
+The pool is intended for synchronous CPU-bound or blocking work. It is not an async executor and does not provide task persistence or distributed scheduling.
+
 ## Workspace layout
 
 ```text
@@ -56,6 +68,7 @@ The key-value engine rebuilds its sorted index by replaying the journal. Mutatio
 ├── crates/
 │   ├── commons-core/       # Event contracts and durable journal
 │   ├── commons-kv/         # Embedded key-value engine
+│   ├── commons-runtime/    # Bounded worker pool
 │   └── commons-cli/        # Operator CLI
 ├── docs/
 │   ├── assets/             # Architecture diagram
