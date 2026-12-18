@@ -45,17 +45,17 @@ fn main() -> ExitCode {
                 }
             }).map_err(|error| error.to_string()))
         }
-        "journal-append" => {
+        "journal-append" => (|| {
             let path = required_arg(&mut args, "journal path")?;
             let event_id = required_arg(&mut args, "event id")?;
             let topic = required_arg(&mut args, "topic")?;
             let payload = required_arg(&mut args, "JSON payload")?;
             append_file_event(&path, &event_id, &topic, &payload)
-        }
-        "journal-list" => {
+        })(),
+        "journal-list" => (|| {
             let path = required_arg(&mut args, "journal path")?;
             list_file_events(&path)
-        }
+        })(),
         "help" | "--help" | "-h" => {
             print_help();
             Ok(())
