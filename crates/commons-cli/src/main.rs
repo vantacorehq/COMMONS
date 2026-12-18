@@ -1,5 +1,6 @@
 use commons_core::{DurableJournal, EventJournal, NewEvent, Topic};
 use commons_kv::KvStore;
+use commons_runtime::WorkerPool;
 use serde_json::json;
 use std::process::ExitCode;
 
@@ -49,6 +50,7 @@ fn main() -> ExitCode {
             let prefix = required_arg(&mut args, "key prefix")?;
             kv_scan(&path, &prefix)
         })(),
+        "runtime-demo" => run_runtime_demo(),
         "help" | "--help" | "-h" => {
             print_help();
             Ok(())
@@ -149,6 +151,21 @@ fn kv_scan(path: &str, prefix: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn run_runtime_demo() -> Result<(), String> {
+    let pool = WorkerPool::new(2, 8).map_err(|error| error.to_string())?;
+    let sum = pool
+        .submit(|| (1_u64..=100_000).sum::<u64>())
+        .map_err(|error| error.to_string())?;
+    let product = pool
+        .submit(|| 42_u64 * 42)
+        .map_err(|error| error.to_string())?;
+
+    println!("worker threads: {}", pool.worker_count());
+    println!("sum(1..=100000): {}", sum.join().map_err(|error| error.to_string())?);
+    println!("42 * 42: {}", product.join().map_err(|error| error.to_string())?);
+    Ok(())
+}
+
 fn run_journal_demo() -> Result<(), String> {
     let mut journal = EventJournal::new();
     let topic =
@@ -205,6 +222,7 @@ fn print_help() {
     println!("  kv-get <file> <key>");
     println!("  kv-delete <file> <key>");
     println!("  kv-scan <file> <prefix>");
+    println!("  runtime-demo  Run bounded parallel tasks");
     println!("  version       Print CLI version");
     println!("  help          Print this message");
 }
