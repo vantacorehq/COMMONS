@@ -31,6 +31,8 @@ cd COMMONS
 cargo test --workspace
 cargo run -p commons-cli -- inspect
 cargo run -p commons-cli -- journal-demo
+cargo run -p commons-cli -- journal-append ./events.wal evt-001 orders.created '{"order_id":42}'
+cargo run -p commons-cli -- journal-list ./events.wal
 ```
 
 ## Durable journal
