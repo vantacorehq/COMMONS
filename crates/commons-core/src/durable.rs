@@ -123,9 +123,15 @@ impl DurableJournal {
 
     /// Append and sync one event before making it visible in memory.
     pub fn append(&mut self, event: NewEvent) -> Result<&Event, DurableJournalError> {
-        let mut candidate = self.journal.clone();
-        candidate.append(event)?;
-        let record = serde_json::to_vec(candidate.iter().last().expect("candidate has event"))?;
+        let sequence = self.journal.validate_event(&event)?;
+        let persisted = Event {
+            sequence,
+            event_id: event.event_id.clone(),
+            occurred_at_ms: event.occurred_at_ms,
+            topic: event.topic.clone(),
+            payload: event.payload.clone(),
+        };
+        let record = serde_json::to_vec(&persisted)?;
         if record.len() > MAX_RECORD_BYTES {
             return Err(DurableJournalError::RecordTooLarge);
         }
@@ -142,7 +148,7 @@ impl DurableJournal {
             return Err(DurableJournalError::Io(error));
         }
 
-        self.journal = candidate;
+        self.journal.append(event)?;
         Ok(self.journal.iter().last().expect("event was appended"))
     }
 
