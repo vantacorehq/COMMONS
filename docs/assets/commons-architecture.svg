@@ -55,5 +55,5 @@
     <text class="small" x="1068" y="375" text-anchor="middle">workflows · events</text>
   </g>
   <rect x="260" y="432" width="680" height="48" rx="12" fill="#1b3042" stroke="#3b5b72"/>
-  <text x="600" y="461" text-anchor="middle" class="nodeText">Implemented: DurableJournal · KvStore · WorkerPool · CLI</text>
+  <text x="600" y="461" text-anchor="middle" class="nodeText">Implemented: DurableJournal · KvStore · WorkerPool · TCP Transport · CLI</text>
 </svg>
