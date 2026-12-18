@@ -17,6 +17,8 @@ commons CLI
   |         |
   |         +---- EventJournal (ordered in-memory index)
   |
+  +-- runtime-demo -------> commons-runtime -----> bounded worker pool
+  |
   +-- kv-put / kv-get / kv-delete / kv-scan
             |
             v
