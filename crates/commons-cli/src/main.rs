@@ -17,7 +17,8 @@ fn main() -> ExitCode {
             println!("COMMONS workspace");
             println!("  core: validated events + in-memory and file-backed journals");
             println!("  storage: journal-backed embedded key-value engine");
-            println!("  cli: inspect, journal-demo, journal-append, journal-list, kv-*");
+            println!("  cli: local KV, remote loopback TCP KV, journal and runtime operations");
+            println!("  transport: framed JSON TCP, bounded connections, loopback-only server");
             println!("  file journal: checksummed frames, synchronous append, tail recovery");
             Ok(())
         }
