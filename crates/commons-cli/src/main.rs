@@ -1,4 +1,5 @@
 use commons_core::{DurableJournal, EventJournal, NewEvent, Topic};
+use commons_kv::KvStore;
 use serde_json::json;
 use std::process::ExitCode;
 
@@ -10,10 +11,9 @@ fn main() -> ExitCode {
         "inspect" => {
             println!("COMMONS workspace");
             println!("  core: validated events + in-memory and file-backed journals");
-            println!("  cli:  inspect, journal-demo, journal-append, journal-list");
-            println!("  domains: systems, distributed, data, databases, networking, security,");
-            println!("           automation, observability, finance, industrial, scientific, geospatial");
-            println!("  file journal: framed records, checksums, synchronous append, tail recovery");
+            println!("  storage: journal-backed embedded key-value engine");
+            println!("  cli: inspect, journal-demo, journal-append, journal-list, kv-*");
+            println!("  file journal: checksummed frames, synchronous append, tail recovery");
             Ok(())
         }
         "journal-demo" => run_journal_demo(),
@@ -27,6 +27,27 @@ fn main() -> ExitCode {
         "journal-list" => (|| {
             let path = required_arg(&mut args, "journal path")?;
             list_file_events(&path)
+        })(),
+        "kv-put" => (|| {
+            let path = required_arg(&mut args, "database path")?;
+            let key = required_arg(&mut args, "key")?;
+            let value = required_arg(&mut args, "JSON value")?;
+            kv_put(&path, &key, &value)
+        })(),
+        "kv-get" => (|| {
+            let path = required_arg(&mut args, "database path")?;
+            let key = required_arg(&mut args, "key")?;
+            kv_get(&path, &key)
+        })(),
+        "kv-delete" => (|| {
+            let path = required_arg(&mut args, "database path")?;
+            let key = required_arg(&mut args, "key")?;
+            kv_delete(&path, &key)
+        })(),
+        "kv-scan" => (|| {
+            let path = required_arg(&mut args, "database path")?;
+            let prefix = required_arg(&mut args, "key prefix")?;
+            kv_scan(&path, &prefix)
         })(),
         "help" | "--help" | "-h" => {
             print_help();
@@ -93,6 +114,41 @@ fn list_file_events(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn kv_put(path: &str, key: &str, value_json: &str) -> Result<(), String> {
+    let value = serde_json::from_str(value_json)
+        .map_err(|error| format!("invalid JSON value: {error}"))?;
+    let mut store = KvStore::open(path).map_err(|error| error.to_string())?;
+    let sequence = store
+        .put(key, value)
+        .map_err(|error| error.to_string())?;
+    println!("stored {key} at journal sequence {sequence}");
+    Ok(())
+}
+
+fn kv_get(path: &str, key: &str) -> Result<(), String> {
+    let store = KvStore::open(path).map_err(|error| error.to_string())?;
+    match store.get(key) {
+        Some(value) => println!("{value}"),
+        None => println!("null"),
+    }
+    Ok(())
+}
+
+fn kv_delete(path: &str, key: &str) -> Result<(), String> {
+    let mut store = KvStore::open(path).map_err(|error| error.to_string())?;
+    let removed = store.delete(key).map_err(|error| error.to_string())?;
+    println!("{}", if removed { "deleted" } else { "not found" });
+    Ok(())
+}
+
+fn kv_scan(path: &str, prefix: &str) -> Result<(), String> {
+    let store = KvStore::open(path).map_err(|error| error.to_string())?;
+    for (key, value) in store.scan_prefix(prefix) {
+        println!("{key}\t{value}");
+    }
+    Ok(())
+}
+
 fn run_journal_demo() -> Result<(), String> {
     let mut journal = EventJournal::new();
     let topic =
@@ -144,9 +200,11 @@ fn print_help() {
     println!("  inspect       Print implemented workspace capabilities");
     println!("  journal-demo  Run an in-memory journal example");
     println!("  journal-append <file> <id> <topic> <json>");
-    println!("                Validate and synchronously persist one event");
     println!("  journal-list <file>");
-    println!("                Recover and display persisted events");
+    println!("  kv-put <file> <key> <json>");
+    println!("  kv-get <file> <key>");
+    println!("  kv-delete <file> <key>");
+    println!("  kv-scan <file> <prefix>");
     println!("  version       Print CLI version");
     println!("  help          Print this message");
 }
