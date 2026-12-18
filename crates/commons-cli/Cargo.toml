@@ -13,4 +13,5 @@ path = "src/main.rs"
 [dependencies]
 commons-core = { path = "../commons-core" }
 commons-kv = { path = "../commons-kv" }
+commons-runtime = { path = "../commons-runtime" }
 serde_json.workspace = true
