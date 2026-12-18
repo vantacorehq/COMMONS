@@ -117,6 +117,8 @@ fn handle_connection(
     mut stream: TcpStream,
     store: Arc<Mutex<KvStore>>,
 ) -> Result<(), TransportError> {
+    stream.set_read_timeout(Some(Duration::from_secs(5)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     let request_bytes = read_frame(&mut stream)?;
     let response = match serde_json::from_slice::<Request>(&request_bytes) {
         Ok(request) => match store.lock() {
