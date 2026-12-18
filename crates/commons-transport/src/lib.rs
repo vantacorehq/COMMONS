@@ -139,7 +139,10 @@ fn execute(request: Request, store: &mut KvStore) -> Result<Value, String> {
             .put(key, value)
             .map(Value::from)
             .map_err(|error| error.to_string()),
-        Request::Get { key } => Ok(store.get(&key).cloned().unwrap_or(Value::Null)),
+        Request::Get { key } => match store.get(&key) {
+            Some(value) => Ok(serde_json::json!({"found": true, "value": value})),
+            None => Ok(serde_json::json!({"found": false})),
+        },
         Request::Delete { key } => store
             .delete(&key)
             .map(Value::from)
@@ -174,7 +177,15 @@ impl KvClient {
 
     pub fn get(&self, key: impl Into<String>) -> Result<Option<Value>, TransportError> {
         let result = self.request(Request::Get { key: key.into() })?;
-        Ok(if result.is_null() { None } else { Some(result) })
+        match result.get("found").and_then(Value::as_bool) {
+            Some(true) => result.get("value").cloned().map(Some).ok_or_else(|| {
+                TransportError::Remote("server omitted the stored value".to_owned())
+            }),
+            Some(false) => Ok(None),
+            None => Err(TransportError::Remote(
+                "server returned an invalid get result".to_owned(),
+            )),
+        }
     }
 
     pub fn delete(&self, key: impl Into<String>) -> Result<bool, TransportError> {
@@ -280,6 +291,8 @@ mod tests {
         );
         assert!(client.delete("users/1").unwrap());
         assert_eq!(client.get("users/1").unwrap(), None);
+        client.put("nullable", Value::Null).unwrap();
+        assert_eq!(client.get("nullable").unwrap(), Some(Value::Null));
 
         shutdown.store(true, Ordering::Release);
         server.join().unwrap();
