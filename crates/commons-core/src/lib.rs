@@ -1,8 +1,7 @@
 //! Shared event primitives for COMMONS.
-//!
-//! The journal in this crate is intentionally in-memory. It provides ordered,
-//! idempotent append semantics for local components, but makes no durability
-//! or distributed-consensus guarantee.
+ //!
+ //! The in-memory journal provides ordered, idempotent append semantics. It
+ //! makes no durability or distributed-consensus guarantee.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -21,9 +20,12 @@ impl Topic {
             && value.len() <= 128
             && value.split('.').all(|segment| {
                 !segment.is_empty()
-                    && segment
-                        .bytes()
-                        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_')
+                    && segment.bytes().all(|byte| {
+                        byte.is_ascii_lowercase()
+                            || byte.is_ascii_digit()
+                            || byte == b'-'
+                            || byte == b'_'
+                    })
             });
 
         if !valid {
@@ -38,7 +40,7 @@ impl Topic {
     }
 }
 
-/// An immutable event accepted by the journal.
+/// An immutable event accepted by a journal.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Event {
     /// Monotonic sequence assigned by the journal.
@@ -90,7 +92,7 @@ pub enum JournalError {
 }
 
 /// Ordered, append-only in-memory event journal.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct EventJournal {
     events: Vec<Event>,
     event_ids: HashSet<String>,
@@ -160,28 +162,52 @@ impl EventJournal {
     }
 }
 
+pub mod durable;
+pub use durable::{DurableJournal, DurableJournalError};
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
 
     fn event(id: &str, topic: &str, payload: serde_json::Value) -> NewEvent {
-        NewEvent::new(id, 1_735_689_600_000, Topic::new(topic).unwrap(), payload)
+        NewEvent::new(
+            id,
+            1_735_689_600_000,
+            Topic::new(topic).unwrap(),
+            payload,
+        )
     }
 
     #[test]
     fn assigns_monotonic_sequences() {
         let mut journal = EventJournal::new();
-        assert_eq!(journal.append(event("evt-1", "orders.created", json!({"n": 1}))).unwrap().sequence, 1);
-        assert_eq!(journal.append(event("evt-2", "orders.created", json!({"n": 2}))).unwrap().sequence, 2);
+        assert_eq!(
+            journal
+                .append(event("evt-1", "orders.created", json!({"n": 1})))
+                .unwrap()
+                .sequence,
+            1
+        );
+        assert_eq!(
+            journal
+                .append(event("evt-2", "orders.created", json!({"n": 2})))
+                .unwrap()
+                .sequence,
+            2
+        );
         assert_eq!(journal.get(2).unwrap().event_id, "evt-2");
     }
 
     #[test]
     fn rejects_duplicate_ids_without_mutating_journal() {
         let mut journal = EventJournal::new();
-        journal.append(event("evt-1", "orders.created", json!({}))).unwrap();
-        let error = journal.append(event("evt-1", "orders.cancelled", json!({}))).unwrap_err();
+        journal
+            .append(event("evt-1", "orders.created", json!({})))
+            .unwrap();
+        let error = journal
+            .append(event("evt-1", "orders.cancelled", json!({})))
+            .unwrap_err();
         assert_eq!(error, JournalError::DuplicateEventId("evt-1".into()));
         assert_eq!(journal.len(), 1);
     }
@@ -197,19 +223,34 @@ mod tests {
     #[test]
     fn filters_events_by_topic() {
         let mut journal = EventJournal::new();
-        journal.append(event("evt-1", "orders.created", json!({}))).unwrap();
-        journal.append(event("evt-2", "users.created", json!({}))).unwrap();
-        journal.append(event("evt-3", "orders.created", json!({}))).unwrap();
+        journal
+            .append(event("evt-1", "orders.created", json!({})))
+            .unwrap();
+        journal
+            .append(event("evt-2", "users.created", json!({})))
+            .unwrap();
+        journal
+            .append(event("evt-3", "orders.created", json!({})))
+            .unwrap();
 
         let topic = Topic::new("orders.created").unwrap();
-        let ids: Vec<_> = journal.topic(&topic).map(|item| item.event_id.as_str()).collect();
+        let ids: Vec<_> = journal
+            .topic(&topic)
+            .map(|item| item.event_id.as_str())
+            .collect();
         assert_eq!(ids, vec!["evt-1", "evt-3"]);
     }
 
     #[test]
     fn serializes_events_as_json() {
         let mut journal = EventJournal::new();
-        let appended = journal.append(event("evt-1", "system.started", json!({"node": "local"}))).unwrap();
+        let appended = journal
+            .append(event(
+                "evt-1",
+                "system.started",
+                json!({"node": "local"}),
+            ))
+            .unwrap();
         let encoded = serde_json::to_string(appended).unwrap();
         assert!(encoded.contains("\"system.started\""));
     }
@@ -218,7 +259,10 @@ mod tests {
     fn rejects_invalid_event_ids() {
         let mut journal = EventJournal::new();
         let invalid = event("bad id", "orders.created", json!({}));
-        assert_eq!(journal.append(invalid).unwrap_err(), JournalError::InvalidEventId);
+        assert_eq!(
+            journal.append(invalid).unwrap_err(),
+            JournalError::InvalidEventId
+        );
         assert!(journal.is_empty());
     }
 }
