@@ -79,7 +79,7 @@ FNV-1a is an accidental-corruption check, not a cryptographic integrity or authe
 
 ## TCP transport
 
-`commons-transport` implements a request/response protocol over TCP for key-value operations.
+`commons-transport` implements a request/response protocol over TCP for key-value operations. The complete wire format and JSON examples are specified in [protocol.md](protocol.md).
 
 - Protocol version 1 uses a 32-bit little-endian payload length followed by a UTF-8 JSON envelope.
 - Maximum request or response frame size is 1 MiB.
