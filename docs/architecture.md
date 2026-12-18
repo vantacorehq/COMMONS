@@ -19,6 +19,11 @@ commons CLI
   |
   +-- runtime-demo -------> commons-runtime -----> bounded worker pool
   |
+  +-- kv-serve / kv-remote-* --> commons-transport --> framed TCP
+  |                                                |
+  |                                                v
+  |                                         bounded worker pool
+  |
   +-- kv-put / kv-get / kv-delete / kv-scan
             |
             v
@@ -72,6 +77,19 @@ FNV-1a is an accidental-corruption check, not a cryptographic integrity or authe
 - Dropping the pool closes submission, drains queued work and joins worker threads.
 - The pool does not persist tasks, schedule across machines or implement async I/O.
 
+## TCP transport
+
+`commons-transport` implements a request/response protocol over TCP for key-value operations.
+
+- Frames use a 32-bit little-endian payload length followed by UTF-8 JSON.
+- Maximum request or response frame size is 1 MiB.
+- Operations: put, get, delete and prefix scan.
+- Each request uses one connection; client read/write timeouts default to five seconds.
+- Accepted connections are dispatched through the bounded worker pool. When its queue is full, the new connection is closed rather than queued without limit.
+- Database operations are serialized through a mutex around the single-writer embedded store.
+- Server-side reads and writes have five-second timeouts to bound stalled connections.
+- The server rejects non-loopback bind addresses. There is no TLS, authentication or authorization; do not expose it to untrusted networks.
+
 ## CLI
 
 - `inspect`: print the implemented workspace capabilities.
@@ -83,6 +101,8 @@ FNV-1a is an accidental-corruption check, not a cryptographic integrity or authe
 - `kv-delete <file> <key>`: append a tombstone for an existing key.
 - `kv-scan <file> <prefix>`: print matching entries in key order.
 - `runtime-demo`: execute CPU work through a bounded worker pool.
+- `kv-serve <address> <file>`: serve a local database over loopback TCP.
+- `kv-remote-put/get/delete/scan`: issue remote database operations.
 
 ## Integration boundaries
 
