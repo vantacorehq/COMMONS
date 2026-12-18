@@ -63,11 +63,21 @@ struct Response {
 
 impl Response {
     fn success(result: Value) -> Self {
-        Self { version: PROTOCOL_VERSION, ok: true, result: Some(result), error: None }
+        Self {
+            version: PROTOCOL_VERSION,
+            ok: true,
+            result: Some(result),
+            error: None,
+        }
     }
 
     fn failure(error: impl Into<String>) -> Self {
-        Self { version: PROTOCOL_VERSION, ok: false, result: None, error: Some(error.into()) }
+        Self {
+            version: PROTOCOL_VERSION,
+            ok: false,
+            result: None,
+            error: Some(error.into()),
+        }
     }
 }
 
@@ -173,7 +183,10 @@ pub struct KvClient {
 
 impl KvClient {
     pub fn new(address: SocketAddr) -> Self {
-        Self { address, timeout: Duration::from_secs(5) }
+        Self {
+            address,
+            timeout: Duration::from_secs(5),
+        }
     }
 
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
@@ -182,7 +195,10 @@ impl KvClient {
     }
 
     pub fn put(&self, key: impl Into<String>, value: Value) -> Result<u64, TransportError> {
-        let result = self.request(Request::Put { key: key.into(), value })?;
+        let result = self.request(Request::Put {
+            key: key.into(),
+            value,
+        })?;
         result.as_u64().ok_or_else(|| {
             TransportError::Remote("server returned an invalid sequence number".to_owned())
         })
@@ -212,7 +228,9 @@ impl KvClient {
         &self,
         prefix: impl Into<String>,
     ) -> Result<Vec<(String, Value)>, TransportError> {
-        let result = self.request(Request::ScanPrefix { prefix: prefix.into() })?;
+        let result = self.request(Request::ScanPrefix {
+            prefix: prefix.into(),
+        })?;
         serde_json::from_value(result).map_err(TransportError::Json)
     }
 
@@ -302,9 +320,18 @@ mod tests {
         let (address, shutdown, server) = start_server(&path);
         let client = KvClient::new(address);
 
-        assert_eq!(client.put("users/2", json!({"name": "Lin"})).unwrap(), 1);
-        assert_eq!(client.put("users/1", json!({"name": "Ada"})).unwrap(), 2);
-        assert_eq!(client.get("users/1").unwrap(), Some(json!({"name": "Ada"})));
+        assert_eq!(
+            client.put("users/2", json!({"name": "Lin"})).unwrap(),
+            1
+        );
+        assert_eq!(
+            client.put("users/1", json!({"name": "Ada"})).unwrap(),
+            2
+        );
+        assert_eq!(
+            client.get("users/1").unwrap(),
+            Some(json!({"name": "Ada"}))
+        );
         assert_eq!(
             client.scan_prefix("users/").unwrap(),
             vec![
@@ -334,11 +361,14 @@ mod tests {
         let listener = TcpListener::bind("0.0.0.0:0").unwrap();
         let path = temp_path();
         let result = KvServer::serve_until(
-            listener, &path, 1, 1, Arc::new(AtomicBool::new(true))
+            listener,
+            &path,
+            1,
+            1,
+            Arc::new(AtomicBool::new(true)),
         );
         assert!(matches!(result, Err(TransportError::NonLoopbackBind)));
     }
-
 
     #[test]
     fn rejects_unsupported_protocol_versions() {
@@ -374,10 +404,15 @@ mod tests {
         let address = listener.local_addr().unwrap();
         let sender = thread::spawn(move || {
             let mut stream = TcpStream::connect(address).unwrap();
-            stream.write_all(&((MAX_FRAME_BYTES as u32) + 1).to_le_bytes()).unwrap();
+            stream
+                .write_all(&((MAX_FRAME_BYTES as u32) + 1).to_le_bytes())
+                .unwrap();
         });
         let (mut stream, _) = listener.accept().unwrap();
-        assert!(matches!(read_frame(&mut stream), Err(TransportError::InvalidFrameLength)));
+        assert!(matches!(
+            read_frame(&mut stream),
+            Err(TransportError::InvalidFrameLength)
+        ));
         sender.join().unwrap();
     }
 }
