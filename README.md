@@ -33,6 +33,10 @@ cargo run -p commons-cli -- inspect
 cargo run -p commons-cli -- journal-demo
 cargo run -p commons-cli -- journal-append ./events.wal evt-001 orders.created '{"order_id":42}'
 cargo run -p commons-cli -- journal-list ./events.wal
+cargo run -p commons-cli -- kv-put ./data.wal users/42 '{"name":"Ada"}'
+cargo run -p commons-cli -- kv-get ./data.wal users/42
+cargo run -p commons-cli -- kv-scan ./data.wal users/
+cargo run -p commons-cli -- kv-delete ./data.wal users/42
 ```
 
 ## Durable journal
