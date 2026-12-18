@@ -1,0 +1,14 @@
+[package]
+name = "commons-transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Bounded loopback TCP protocol for remote COMMONS key-value operations"
+
+[dependencies]
+commons-kv = { path = "../commons-kv" }
+commons-runtime = { path = "../commons-runtime" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
