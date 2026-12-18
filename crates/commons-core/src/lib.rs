@@ -92,7 +92,7 @@ pub enum JournalError {
 }
 
 /// Ordered, append-only in-memory event journal.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default)]
 pub struct EventJournal {
     events: Vec<Event>,
     event_ids: HashSet<String>,
@@ -107,7 +107,7 @@ impl EventJournal {
     ///
     /// Duplicate event IDs are rejected, making retries detectable without
     /// silently duplicating an accepted event.
-    pub fn append(&mut self, event: NewEvent) -> Result<&Event, JournalError> {
+    fn validate_event(&self, event: &NewEvent) -> Result<u64, JournalError> {
         if event.event_id.is_empty()
             || event.event_id.len() > 128
             || !event.event_id.bytes().all(|byte| byte.is_ascii_graphic())
@@ -116,14 +116,17 @@ impl EventJournal {
         }
 
         if self.event_ids.contains(&event.event_id) {
-            return Err(JournalError::DuplicateEventId(event.event_id));
+            return Err(JournalError::DuplicateEventId(event.event_id.clone()));
         }
 
-        let sequence = u64::try_from(self.events.len())
+        u64::try_from(self.events.len())
             .ok()
             .and_then(|length| length.checked_add(1))
-            .ok_or(JournalError::SequenceExhausted)?;
+            .ok_or(JournalError::SequenceExhausted)
+    }
 
+    pub fn append(&mut self, event: NewEvent) -> Result<&Event, JournalError> {
+        let sequence = self.validate_event(&event)?;
         let id = event.event_id.clone();
         self.events.push(Event {
             sequence,
