@@ -2,11 +2,11 @@ use commons_core::{DurableJournal, EventJournal, NewEvent, Topic};
 use commons_kv::KvStore;
 use commons_runtime::WorkerPool;
 use commons_transport::{KvClient, KvServer};
+use serde_json::json;
 use std::net::{SocketAddr, TcpListener};
+use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use serde_json::json;
-use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
