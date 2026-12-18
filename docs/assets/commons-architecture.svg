@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">COMMONS system architecture</title>
+  <desc id="desc">A shared core connects independent infrastructure domains and developer interfaces.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101827"/>
+      <stop offset="1" stop-color="#172b3b"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24c6a5"/>
+      <stop offset="1" stop-color="#3c83f6"/>
+    </linearGradient>
+    <style>
+      .heading{font:700 25px ui-sans-serif,system-ui;fill:#f4f7fb}
+      .sub{font:14px ui-sans-serif,system-ui;fill:#a9bacb}
+      .node{fill:#1d3447;stroke:#3b5b72;stroke-width:1.4}
+      .nodeText{font:600 15px ui-sans-serif,system-ui;fill:#e9f1f8}
+      .small{font:12px ui-sans-serif,system-ui;fill:#b8c9d8}
+      .line{stroke:#4e8e9c;stroke-width:2;fill:none;opacity:.85}
+    </style>
+  </defs>
+  <rect width="1200" height="520" rx="22" fill="url(#bg)"/>
+  <text x="54" y="58" class="heading">COMMONS / SYSTEM MAP</text>
+  <text x="54" y="84" class="sub">Independent domains. Shared contracts. One engineering workspace.</text>
+  <rect x="470" y="190" width="260" height="132" rx="18" fill="url(#core)" stroke="#8be5d5" stroke-width="1.5"/>
+  <text x="600" y="239" text-anchor="middle" class="heading">COMMONS CORE</text>
+  <text x="600" y="266" text-anchor="middle" class="nodeText">contracts · events · runtime</text>
+  <text x="600" y="290" text-anchor="middle" class="small">implemented foundation</text>
+  <g class="line">
+    <path d="M470 224 L340 155 L210 155"/>
+    <path d="M470 256 L340 256 L210 256"/>
+    <path d="M470 290 L340 360 L210 360"/>
+    <path d="M730 224 L860 155 L990 155"/>
+    <path d="M730 256 L860 256 L990 256"/>
+    <path d="M730 290 L860 360 L990 360"/>
+  </g>
+  <g>
+    <rect class="node" x="54" y="120" width="156" height="70" rx="12"/>
+    <text class="nodeText" x="132" y="149" text-anchor="middle">Systems</text>
+    <text class="small" x="132" y="170" text-anchor="middle">runtime · memory</text>
+    <rect class="node" x="54" y="221" width="156" height="70" rx="12"/>
+    <text class="nodeText" x="132" y="250" text-anchor="middle">Data &amp; storage</text>
+    <text class="small" x="132" y="271" text-anchor="middle">streams · databases</text>
+    <rect class="node" x="54" y="325" width="156" height="70" rx="12"/>
+    <text class="nodeText" x="132" y="354" text-anchor="middle">Distributed</text>
+    <text class="small" x="132" y="375" text-anchor="middle">workers · recovery</text>
+    <rect class="node" x="990" y="120" width="156" height="70" rx="12"/>
+    <text class="nodeText" x="1068" y="149" text-anchor="middle">Networking</text>
+    <text class="small" x="1068" y="170" text-anchor="middle">RPC · messaging</text>
+    <rect class="node" x="990" y="221" width="156" height="70" rx="12"/>
+    <text class="nodeText" x="1068" y="250" text-anchor="middle">Security</text>
+    <text class="small" x="1068" y="271" text-anchor="middle">identity · policy</text>
+    <rect class="node" x="990" y="325" width="156" height="70" rx="12"/>
+    <text class="nodeText" x="1068" y="354" text-anchor="middle">Automation</text>
+    <text class="small" x="1068" y="375" text-anchor="middle">workflows · events</text>
+  </g>
+  <rect x="260" y="432" width="680" height="48" rx="12" fill="#1b3042" stroke="#3b5b72"/>
+  <text x="600" y="461" text-anchor="middle" class="nodeText">CLI · SDKs · APIs · operator interfaces · observability</text>
+</svg>
