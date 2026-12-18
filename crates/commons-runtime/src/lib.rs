@@ -198,7 +198,10 @@ mod tests {
             .unwrap();
 
         let queued = pool.submit(|| 2).unwrap();
-        assert_eq!(pool.submit(|| 3).unwrap_err(), PoolError::QueueFull);
+        assert!(matches!(
+            pool.submit(|| 3),
+            Err(PoolError::QueueFull)
+        ));
 
         release_sender.send(()).unwrap();
         assert_eq!(running.join().unwrap(), 1);
