@@ -59,6 +59,17 @@ FNV-1a is an accidental-corruption check, not a cryptographic integrity or authe
 - Keys are 1–1,024 bytes and reject ASCII control characters.
 - The engine does not claim SQL, multi-record transactions, multi-process access or compaction.
 
+## Bounded worker runtime
+
+`commons-runtime` provides a fixed-size synchronous worker pool.
+
+- Worker count and queue capacity are configured at construction.
+- Submission is non-blocking; a saturated queue returns `QueueFull`.
+- Each task has a result handle.
+- Panics are caught at the task boundary and returned as `TaskError::Panicked`; the worker continues processing later jobs.
+- Dropping the pool closes submission, drains queued work and joins worker threads.
+- The pool does not persist tasks, schedule across machines or implement async I/O.
+
 ## CLI
 
 - `inspect`: print the implemented workspace capabilities.
@@ -69,6 +80,7 @@ FNV-1a is an accidental-corruption check, not a cryptographic integrity or authe
 - `kv-get <file> <key>`: print a value or `null`.
 - `kv-delete <file> <key>`: append a tombstone for an existing key.
 - `kv-scan <file> <prefix>`: print matching entries in key order.
+- `runtime-demo`: execute CPU work through a bounded worker pool.
 
 ## Integration boundaries
 
