@@ -17,34 +17,6 @@ fn main() -> ExitCode {
             Ok(())
         }
         "journal-demo" => run_journal_demo(),
-        "journal-init" => {
-            let path = args.next().ok_or_else(|| "usage: commons journal-init <path>".to_owned());
-            path.and_then(|path| FileEventJournal::open(path).map(|journal| {
-                println!("opened {} ({} events)", journal.path().display(), journal.len());
-            }).map_err(|error| error.to_string()))
-        }
-        "journal-append" => {
-            let path = args.next().ok_or_else(|| "usage: commons journal-append <path> <event-id> <topic> <json-payload>".to_owned());
-            path.and_then(|path| {
-                let id = args.next().ok_or_else(|| "missing event-id".to_owned())?;
-                let topic = args.next().ok_or_else(|| "missing topic".to_owned())?;
-                let payload = args.next().ok_or_else(|| "missing json-payload".to_owned())?;
-                let topic = Topic::new(topic).map_err(|error| error.to_string())?;
-                let payload = serde_json::from_str(&payload).map_err(|error| format!("invalid JSON payload: {error}"))?;
-                let mut journal = FileEventJournal::open(&path).map_err(|error| error.to_string())?;
-                let sequence = journal.append(NewEvent::new(id, 0, topic, payload)).map_err(|error| error.to_string())?;
-                println!("committed event at sequence {sequence}");
-                Ok(())
-            })
-        }
-        "journal-read" => {
-            let path = args.next().ok_or_else(|| "usage: commons journal-read <path>".to_owned());
-            path.and_then(|path| FileEventJournal::open(path).map(|journal| {
-                for event in journal.iter() {
-                    println!("{} {} {} {}", event.sequence, event.event_id, event.topic.as_str(), event.payload);
-                }
-            }).map_err(|error| error.to_string()))
-        }
         "journal-append" => (|| {
             let path = required_arg(&mut args, "journal path")?;
             let event_id = required_arg(&mut args, "event id")?;
