@@ -1,6 +1,6 @@
 //! Shared event primitives for COMMONS.
- //!
- //! The in-memory journal provides ordered, idempotent append semantics. It
+//!
+//! The in-memory journal provides ordered, idempotent append semantics. It
  //! makes no durability or distributed-consensus guarantee.
 
 use serde::{Deserialize, Serialize};
