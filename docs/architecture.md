@@ -62,6 +62,26 @@ The file journal provides local persistence, not replication, consensus, encrypt
 - `journal-append <path> <event-id> <topic> <json-payload>`: append and sync one event.
 - `journal-read <path>`: print all recovered events.
 
+## Embedded key-value engine
+
+The `commons-kv` crate builds an ordered in-memory index on top of the durable journal.
+
+- `put` appends a value record and waits for journal synchronization before updating the index.
+- `delete` appends a tombstone before removing the key from the index.
+- Opening the database replays the journal to rebuild the current keyspace.
+- Prefix scans return entries in lexicographic key order.
+- Keys are limited to 1,024 bytes and reject ASCII control characters.
+- Values are JSON values; the engine does not claim SQL, transactions, multi-process access, or compaction.
+
+CLI examples:
+
+```bash
+cargo run -p commons-cli -- kv-put ./data.wal users/42 '{"name":"Ada"}'
+cargo run -p commons-cli -- kv-get ./data.wal users/42
+cargo run -p commons-cli -- kv-scan ./data.wal users/
+cargo run -p commons-cli -- kv-delete ./data.wal users/42
+```
+
 ## Planned integration boundaries
 
 Future subsystems should integrate through stable contracts:
