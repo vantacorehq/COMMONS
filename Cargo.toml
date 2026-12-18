@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/commons-core",
     "crates/commons-kv",
+    "crates/commons-runtime",
     "crates/commons-cli",
 ]
 
