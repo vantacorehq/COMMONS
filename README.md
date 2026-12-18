@@ -16,7 +16,8 @@ COMMONS is a Rust monorepo for infrastructure components that can be composed, t
 | `DurableJournal` | Length-prefixed JSON frames, FNV-1a checksums, synchronous append and recovery | Single writer; local filesystem; no replication |
 | `commons-kv` | Ordered key-value index, put/get/delete and prefix scan | JSON values; no transactions or compaction |
 | `commons-runtime` | Bounded worker pool, backpressure and panic isolation | Fixed worker count; synchronous task submission |
-| `commons` CLI | Journal, key-value and worker-runtime commands | Uses the same library APIs |
+| `commons-transport` | Framed TCP protocol and remote KV client/server | Loopback only; no TLS or authentication |
+| `commons` CLI | Local and remote journal/KV operations plus runtime demo | Uses the same library APIs |
 | CI workflow | Formatting, Clippy and workspace tests | Workflow is configured; latest code still needs a successful run |
 
 ## Quick start
@@ -61,6 +62,27 @@ cargo run -p commons-cli -- runtime-demo
 
 The pool is intended for synchronous CPU-bound or blocking work. It is not an async executor and does not provide task persistence or distributed scheduling.
 
+### TCP access from another local process
+
+The transport crate exposes framed JSON requests over TCP. The server dispatches connections through the bounded worker pool and limits each frame to 1 MiB. Each client operation uses one connection.
+
+Start the server in one terminal:
+
+```bash
+cargo run -p commons-cli -- kv-serve 127.0.0.1:7000 ./data.wal
+```
+
+Use it from another terminal:
+
+```bash
+cargo run -p commons-cli -- kv-remote-put 127.0.0.1:7000 users/42 '{"name":"Ada"}'
+cargo run -p commons-cli -- kv-remote-get 127.0.0.1:7000 users/42
+cargo run -p commons-cli -- kv-remote-scan 127.0.0.1:7000 users/
+cargo run -p commons-cli -- kv-remote-delete 127.0.0.1:7000 users/42
+```
+
+**Network boundary:** the server refuses non-loopback bind addresses. The current protocol has no TLS, authentication, authorization or multi-host security model. It is intended for local process integration and protocol development, not public network exposure.
+
 ## Workspace layout
 
 ```text
@@ -69,6 +91,7 @@ The pool is intended for synchronous CPU-bound or blocking work. It is not an as
 │   ├── commons-core/       # Event contracts and durable journal
 │   ├── commons-kv/         # Embedded key-value engine
 │   ├── commons-runtime/    # Bounded worker pool
+│   ├── commons-transport/  # Loopback TCP protocol and client
 │   └── commons-cli/        # Operator CLI
 ├── docs/
 │   ├── assets/             # Architecture diagram
@@ -83,6 +106,7 @@ The pool is intended for synchronous CPU-bound or blocking work. It is not an as
 - Incomplete trailing frames are removed during recovery; complete checksum failures are surfaced as corruption.
 - The file journal is single-writer and does not implement cross-process locking.
 - FNV-1a detects accidental corruption; it is not a cryptographic authenticity mechanism.
+- The TCP server is loopback-only and unauthenticated; it must not be exposed to untrusted networks.
 - No replication, consensus, SQL layer, multi-record transactions, encryption at rest or log compaction is claimed.
 
 ## Development checks
