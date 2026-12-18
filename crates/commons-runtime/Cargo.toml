@@ -1,0 +1,10 @@
+[package]
+name = "commons-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Bounded worker-pool runtime with panic isolation and backpressure"
+
+[dependencies]
+thiserror.workspace = true
