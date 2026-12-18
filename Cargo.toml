@@ -4,6 +4,7 @@ members = [
     "crates/commons-core",
     "crates/commons-kv",
     "crates/commons-runtime",
+    "crates/commons-transport",
     "crates/commons-cli",
 ]
 
