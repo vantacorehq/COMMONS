@@ -3,7 +3,7 @@
  //! The in-memory journal provides ordered, idempotent append semantics. It
  //! makes no durability or distributed-consensus guarantee.
 
-mod file_journal;\npub use file_journal::{FileEventJournal, FileJournalError};\n\nuse serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use thiserror::Error;
 
