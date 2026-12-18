@@ -8,40 +8,48 @@ COMMONS is a modular monorepo. Each subsystem owns its implementation and tests;
 
 ```text
 commons CLI
-    |
-    +-- inspect
-    |
-    +-- journal-demo
-             |
-             v
-       commons-core
-         |       |
-      Topic    Event
-         |       |
-         +--- EventJournal
-                  |
-            ordered in-memory
-              event stream
+  |-- inspect
+  |-- journal-demo
+  |-- journal-append -----> DurableJournal -----> framed WAL file
+  |-- journal-list  <----- recovery + validation
+  |
+  +----------------------> EventJournal (in-memory)
 ```
 
-### Event model
+## Event model
 
 An event has a journal-assigned sequence, producer idempotency key, producer timestamp, validated topic, and JSON payload.
 
 Topic segments are lowercase ASCII identifiers separated by dots. Event IDs are unique within one journal instance and restricted to visible ASCII characters.
 
-### Journal semantics
+## In-memory journal
 
 - Append assigns monotonically increasing sequence numbers starting at one.
-- A duplicate event ID is rejected; the existing event is not overwritten.
+- A duplicate event ID is rejected without mutating the journal.
 - Reads by sequence are one-based.
 - Topic filtering preserves append order.
-- The journal is process-local and in-memory. Process termination loses its contents.
-- The journal does not currently provide persistence, replication, transactions across services, or consensus.
+- Contents are lost when the process exits.
+
+## File-backed journal
+
+The durable journal stores each event as a frame:
+
+```text
++----------------------+----------------------+----------------------+
+| payload length (u32) | JSON event payload   | checksum (u32)       |
+| little-endian        | UTF-8                | FNV-1a                |
++----------------------+----------------------+----------------------+
+```
+
+- A successful append writes the complete frame and calls `sync_data` before updating in-memory state.
+- Opening a journal replays complete frames and validates event sequence, topic, IDs, JSON and checksum.
+- An incomplete trailing frame is treated as an interrupted append and truncated to the last valid frame.
+- A complete frame with a checksum mismatch or invalid event is reported as corruption; it is not silently skipped.
+- Records are limited to 16 MiB.
+- The implementation is intended for a single writer. It does not currently coordinate concurrent processes or provide replication, transactions across services, or consensus.
+- FNV-1a detects accidental corruption; it is not a cryptographic authenticity mechanism.
 
 ## Planned integration boundaries
-
-Future subsystems should integrate through stable contracts:
 
 - Storage adapters own persistence and recovery guarantees.
 - Transport adapters own network delivery and retry semantics.
