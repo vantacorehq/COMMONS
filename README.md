@@ -2,49 +2,24 @@
 
 **A modular systems platform for building, operating, and understanding complex software infrastructure.**
 
-COMMONS brings systems engineering, distributed execution, data infrastructure, developer tooling, networking, security, automation, observability, and scientific workloads into one coherent open-source workspace.
-
-The repository is designed as a set of independently testable components connected by explicit contracts. Shared infrastructure is implemented once; domain systems build on it without hiding their operational behavior.
+COMMONS is an open-source Rust workspace for reusable infrastructure primitives. Its first vertical slice is a durable event journal: validated event contracts, ordered append, idempotency checks, crash-tail recovery, a CLI, and automated tests.
 
 <p align="center">
   <img src="docs/assets/commons-architecture.svg" alt="COMMONS architecture" width="100%">
 </p>
 
-## What exists now
+## Implemented
 
-This repository starts with a small, real foundation rather than empty directories:
-
-| Component | Purpose | Status |
+| Component | Capability | Guarantee |
 |---|---|---|
-| `commons-core` | Validated event model and append-only in-memory journal | Implemented |
-| `commons` CLI | Inspect the workspace and run a journal example | Implemented |
-| Rust workspace | Shared build, formatting, lint and test entry points | Implemented |
-| CI | Formatting, linting and test verification on pushes and pull requests | Implemented |
+| `commons-core` | Validated topics and event model | Explicit input validation |
+| In-memory journal | Ordered append, lookup, topic filtering | Process-local only |
+| File journal | JSONL append, durable flush, reopen and recovery | Single writer process; local filesystem |
+| Recovery | Drops an unterminated final record | Complete malformed records fail closed |
+| `commons` CLI | Inspect, demo, initialize, append and read journals | Uses the same core APIs |
+| CI | Formatting, Clippy and workspace tests | Runs on pushes and pull requests |
 
-The journal is an in-memory component. It is useful for local event processing and as a foundation for later durable storage adapters; it does **not** claim crash durability or distributed consensus.
-
-## System domains
-
-The long-term workspace is organized around interoperable domains:
-
-- **Systems:** runtimes, memory, concurrency, scheduling, compiler and execution infrastructure.
-- **Distributed:** task placement, worker coordination, replication, membership and recovery.
-- **Databases:** transactional storage, indexing, query execution, graph and analytical engines.
-- **Data:** streaming, ingestion, transformation, schema management, lineage and search.
-- **Intelligence:** model serving infrastructure, retrieval, evaluation and compute orchestration.
-- **Developer tools:** builds, dependency resolution, testing, debugging, profiling and releases.
-- **Networking:** RPC, gateways, service communication, traffic policy and messaging.
-- **Security:** identity, authorization, secrets, software provenance and defensive analysis.
-- **Automation:** workflows, event routing, schedulers and state machines.
-- **Observability:** metrics, logs, traces, profiling and incident analysis.
-- **Finance:** ledgers, reconciliation, market-data processing and risk analytics.
-- **Industrial:** telemetry, asset operations and production data systems.
-- **Scientific:** numerical workloads, simulation and reproducible experiments.
-- **Geospatial:** spatial indexing, routing and large-scale geographic data processing.
-- **Resilience:** backup, recovery, consistency checks and failure testing.
-- **Experience:** APIs, SDKs, command-line tools and operator interfaces.
-
-These are engineering domains, not claims that every subsystem is already implemented. Each component enters the workspace with a defined contract, executable behavior, tests and documentation.
+The file journal calls `sync_data` after each record. It is designed for one writer process per file. It does not provide multi-process locking, replication, distributed consensus, encryption at rest, or cross-record transactions. A malformed complete record is reported as corruption rather than silently skipped.
 
 ## Quick start
 
@@ -58,37 +33,64 @@ cargo run -p commons-cli -- inspect
 cargo run -p commons-cli -- journal-demo
 ```
 
+## Durable journal
+
+Create or inspect a journal:
+
+```bash
+cargo run -p commons-cli -- journal-init ./events.jsonl
+```
+
+Append an event (quote JSON so the shell passes it as one argument):
+
+```bash
+cargo run -p commons-cli -- journal-append ./events.jsonl evt-001 orders.created '{"order_id":"A-1042","total":42.50}'
+```
+
+Read the journal:
+
+```bash
+cargo run -p commons-cli -- journal-read ./events.jsonl
+```
+
+Appending the same event ID twice is rejected. Reopening the file reconstructs the in-memory index from committed records. An incomplete final line left by an interrupted write is discarded; malformed complete records cause an error.
+
 ## Workspace
 
 ```text
 .
 ├── crates/
-│   ├── commons-core/       # Event model and journal
-│   └── commons-cli/        # Operator-facing CLI
+│   ├── commons-core/
+│   │   └── src/
+│   │       ├── lib.rs
+│   │       └── file_journal.rs
+│   └── commons-cli/
 ├── docs/
-│   ├── assets/             # Architecture diagrams
+│   ├── assets/
 │   └── architecture.md
-├── .github/workflows/      # Continuous integration
-├── Cargo.toml
-└── README.md
+└── .github/workflows/
 ```
 
-## Engineering rules
+## Engineering standards
 
-1. No placeholder implementations presented as working features.
-2. Every shipped component has tests for its public behavior.
-3. Public interfaces are explicit and versionable.
-4. Performance claims require reproducible benchmarks and stated conditions.
-5. Durability, consistency, and security guarantees are documented precisely.
-6. Components remain independently testable and compose through documented contracts.
+- No placeholder implementations presented as working features.
+- Public behavior is covered by unit and recovery tests.
+- Persistence and failure guarantees are stated precisely.
+- Complete malformed records are never silently ignored.
+- Performance claims require reproducible benchmarks and stated conditions.
+- New subsystems must integrate through documented contracts.
 
 ## Development
 
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo test --workspace
+cargo test --workspace --all-features
 ```
+
+## Roadmap
+
+The next engineering milestones are multi-process-safe storage, bounded-memory streaming reads, indexing and filtering, transport adapters, schema evolution, and observability integrations. These are roadmap items, not implemented features.
 
 ## License
 
