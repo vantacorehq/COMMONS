@@ -133,7 +133,7 @@ impl WorkerPool {
 
 impl Drop for WorkerPool {
     fn drop(&mut self) {
-        self.sender.take();
+        drop(self.sender.take());
         for worker in self.workers.drain(..) {
             let _ = worker.join();
         }
