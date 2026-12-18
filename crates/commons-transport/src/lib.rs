@@ -16,6 +16,7 @@ use std::thread;
 use std::time::Duration;
 use thiserror::Error;
 
+const PROTOCOL_VERSION: u16 = 1;
 const MAX_FRAME_BYTES: usize = 1024 * 1024;
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
 
@@ -31,6 +32,8 @@ pub enum TransportError {
     NonLoopbackBind,
     #[error("remote operation failed: {0}")]
     Remote(String),
+    #[error("key-value store error: {0}")]
+    Store(String),
     #[error("worker pool error: {0}")]
     Pool(#[from] commons_runtime::PoolBuildError),
 }
@@ -45,7 +48,14 @@ enum Request {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+struct RequestEnvelope {
+    version: u16,
+    request: Request,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 struct Response {
+    version: u16,
     ok: bool,
     result: Option<Value>,
     error: Option<String>,
@@ -53,11 +63,11 @@ struct Response {
 
 impl Response {
     fn success(result: Value) -> Self {
-        Self { ok: true, result: Some(result), error: None }
+        Self { version: PROTOCOL_VERSION, ok: true, result: Some(result), error: None }
     }
 
     fn failure(error: impl Into<String>) -> Self {
-        Self { ok: false, result: None, error: Some(error.into()) }
+        Self { version: PROTOCOL_VERSION, ok: false, result: None, error: Some(error.into()) }
     }
 }
 
@@ -82,9 +92,9 @@ impl KvServer {
         }
         listener.set_nonblocking(true)?;
 
-        let store = Arc::new(Mutex::new(KvStore::open(store_path).map_err(|e| {
-            std::io::Error::other(e.to_string())
-        })?));
+        let store = Arc::new(Mutex::new(
+            KvStore::open(store_path).map_err(|error| TransportError::Store(error.to_string()))?,
+        ));
         let pool = WorkerPool::new(worker_count, queue_capacity)?;
 
         while !shutdown.load(Ordering::Acquire) {
@@ -120,9 +130,12 @@ fn handle_connection(
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     let request_bytes = read_frame(&mut stream)?;
-    let response = match serde_json::from_slice::<Request>(&request_bytes) {
-        Ok(request) => match store.lock() {
-            Ok(mut guard) => match execute(request, &mut guard) {
+    let response = match serde_json::from_slice::<RequestEnvelope>(&request_bytes) {
+        Ok(envelope) if envelope.version != PROTOCOL_VERSION => {
+            Response::failure(format!("unsupported protocol version: {}", envelope.version))
+        }
+        Ok(envelope) => match store.lock() {
+            Ok(mut guard) => match execute(envelope.request, &mut guard) {
                 Ok(value) => Response::success(value),
                 Err(error) => Response::failure(error),
             },
@@ -207,10 +220,20 @@ impl KvClient {
         let mut stream = TcpStream::connect_timeout(&self.address, self.timeout)?;
         stream.set_read_timeout(Some(self.timeout))?;
         stream.set_write_timeout(Some(self.timeout))?;
-        let payload = serde_json::to_vec(&request)?;
+        let envelope = RequestEnvelope {
+            version: PROTOCOL_VERSION,
+            request,
+        };
+        let payload = serde_json::to_vec(&envelope)?;
         write_frame(&mut stream, &payload)?;
         let response: Response = serde_json::from_slice(&read_frame(&mut stream)?)?;
 
+        if response.version != PROTOCOL_VERSION {
+            return Err(TransportError::Remote(format!(
+                "unsupported response protocol version: {}",
+                response.version
+            )));
+        }
         if !response.ok {
             return Err(TransportError::Remote(
                 response.error.unwrap_or_else(|| "unspecified server error".to_owned()),
