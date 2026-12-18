@@ -12,7 +12,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use thiserror::Error;
 
-const MAX_RECORD_BYTES: usize = 16 *  1024 * 1024;
+const MAX_RECORD_BYTES: usize = 16 * 1024 * 1024;
 
 /// Persistent journal errors.
 #[derive(Debug, Error)]
@@ -21,7 +21,7 @@ pub enum DurableJournalError {
     Io(#[from] io::Error),
     #[error("event encoding or decoding failed: {0}")]
     Json(#[from] JsonError),
-    #[error("journal record exceeds the {MAX_RECORD_BYTES}-byte limit")]
+    #[error("journal record exceeds the configured size limit")]
     RecordTooLarge,
     #[error("journal checksum mismatch at byte offset {offset}")]
     ChecksumMismatch { offset: u64 },
