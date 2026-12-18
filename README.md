@@ -95,7 +95,8 @@ cargo run -p commons-cli -- kv-remote-delete 127.0.0.1:7000 users/42
 │   └── commons-cli/        # Operator CLI
 ├── docs/
 │   ├── assets/             # Architecture diagram
-│   └── architecture.md
+│   ├── architecture.md
+│   └── protocol.md
 └── .github/workflows/      # CI
 ```
 
