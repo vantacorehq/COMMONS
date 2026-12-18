@@ -237,7 +237,7 @@ fn kv_remote_scan(address: &str, prefix: &str) -> Result<(), String> {
         .scan_prefix(prefix)
         .map_err(|error| error.to_string())?
     {
-        println!("{key}\\t{value}");
+        println!("{key}\t{value}");
     }
     Ok(())
 }
