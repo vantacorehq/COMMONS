@@ -1,4 +1,4 @@
-use commons_core::{EventJournal, NewEvent, Topic};
+use commons_core::{DurableJournal, EventJournal, NewEvent, Topic};
 use serde_json::json;
 use std::process::ExitCode;
 
@@ -9,14 +9,25 @@ fn main() -> ExitCode {
     let result = match command.as_str() {
         "inspect" => {
             println!("COMMONS workspace");
-            println!("  core: event model + in-memory append-only journal");
-            println!("  cli:  inspect, journal-demo");
+            println!("  core: validated events + in-memory and file-backed journals");
+            println!("  cli:  inspect, journal-demo, journal-append, journal-list");
             println!("  domains: systems, distributed, data, databases, networking, security,");
             println!("           automation, observability, finance, industrial, scientific, geospatial");
-            println!("  journal durability: in-memory only");
+            println!("  file journal: framed records, checksums, synchronous append, tail recovery");
             Ok(())
         }
         "journal-demo" => run_journal_demo(),
+        "journal-append" => {
+            let path = required_arg(&mut args, "journal path")?;
+            let event_id = required_arg(&mut args, "event id")?;
+            let topic = required_arg(&mut args, "topic")?;
+            let payload = required_arg(&mut args, "JSON payload")?;
+            append_file_event(&path, &event_id, &topic, &payload)
+        }
+        "journal-list" => {
+            let path = required_arg(&mut args, "journal path")?;
+            list_file_events(&path)
+        }
         "help" | "--help" | "-h" => {
             print_help();
             Ok(())
@@ -37,18 +48,77 @@ fn main() -> ExitCode {
     }
 }
 
-fn run_journal_demo() -> Result<(), String> {
-    let mut journal = EventJournal::new();
-    let topic = Topic::new("commons.demo.recorded")
+fn required_arg(
+    args: &mut impl Iterator<Item = String>,
+    name: &str,
+) -> Result<String, String> {
+    args.next().ok_or_else(|| format!("missing {name}"))
+}
+
+fn append_file_event(
+    path: &str,
+    event_id: &str,
+    topic_name: &str,
+    payload_json: &str,
+) -> Result<(), String> {
+    let topic = Topic::new(topic_name).map_err(|error| error.to_string())?;
+    let payload = serde_json::from_str(payload_json)
+        .map_err(|error| format!("invalid JSON payload: {error}"))?;
+    let mut journal = DurableJournal::open(path).map_err(|error| error.to_string())?;
+    let event = journal
+        .append(NewEvent::new(event_id, 0, topic, payload))
         .map_err(|error| error.to_string())?;
 
+    println!(
+        "persisted event #{} {} on {}",
+        event.sequence,
+        event.event_id,
+        event.topic.as_str()
+    );
+    Ok(())
+}
+
+fn list_file_events(path: &str) -> Result<(), String> {
+    let journal = DurableJournal::open(path).map_err(|error| error.to_string())?;
+    println!("{} persisted events", journal.len());
+    for event in journal.iter() {
+        println!(
+            "#{:06} {} {} {}",
+            event.sequence,
+            event.event_id,
+            event.topic.as_str(),
+            event.payload
+        );
+    }
+    Ok(())
+}
+
+fn run_journal_demo() -> Result<(), String> {
+    let mut journal = EventJournal::new();
+    let topic =
+        Topic::new("commons.demo.recorded").map_err(|error| error.to_string())?;
+
     for (id, payload) in [
-        ("demo-001", json!({"component": "scheduler", "state": "ready"})),
-        ("demo-002", json!({"component": "storage", "state": "ready"})),
-        ("demo-003", json!({"component": "gateway", "state": "ready"})),
+        (
+            "demo-001",
+            json!({"component": "scheduler", "state": "ready"}),
+        ),
+        (
+            "demo-002",
+            json!({"component": "storage", "state": "ready"}),
+        ),
+        (
+            "demo-003",
+            json!({"component": "gateway", "state": "ready"}),
+        ),
     ] {
         journal
-            .append(NewEvent::new(id, 1_735_689_600_000, topic.clone(), payload))
+            .append(NewEvent::new(
+                id,
+                1_735_689_600_000,
+                topic.clone(),
+                payload,
+            ))
             .map_err(|error| error.to_string())?;
     }
 
@@ -72,7 +142,11 @@ fn print_help() {
     println!();
     println!("Commands:");
     println!("  inspect       Print implemented workspace capabilities");
-    println!("  journal-demo  Append and read a local in-memory event journal");
+    println!("  journal-demo  Run an in-memory journal example");
+    println!("  journal-append <file> <id> <topic> <json>");
+    println!("                Validate and synchronously persist one event");
+    println!("  journal-list <file>");
+    println!("                Recover and display persisted events");
     println!("  version       Print CLI version");
     println!("  help          Print this message");
 }
