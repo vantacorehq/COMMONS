@@ -200,8 +200,8 @@ fn remote_client(address: &str) -> Result<KvClient, String> {
 }
 
 fn kv_remote_put(address: &str, key: &str, value_json: &str) -> Result<(), String> {
-    let value = serde_json::from_str(value_json)
-        .map_err(|error| format!("invalid JSON value: {error}"))?;
+    let value =
+        serde_json::from_str(value_json).map_err(|error| format!("invalid JSON value: {error}"))?;
     let sequence = remote_client(address)?
         .put(key, value)
         .map_err(|error| error.to_string())?;
