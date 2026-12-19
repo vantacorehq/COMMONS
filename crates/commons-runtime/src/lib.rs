@@ -54,9 +54,7 @@ pub struct TaskHandle<T> {
 impl<T> TaskHandle<T> {
     /// Wait for the task to finish and return its value or failure.
     pub fn join(self) -> Result<T, TaskError> {
-        self.receiver
-            .recv()
-            .map_err(|_| TaskError::WorkerStopped)?
+        self.receiver.recv().map_err(|_| TaskError::WorkerStopped)?
     }
 }
 
@@ -69,10 +67,7 @@ pub struct WorkerPool {
 
 impl WorkerPool {
     /// Start worker_count threads and allow at most queue_capacity queued jobs.
-    pub fn new(
-        worker_count: usize,
-        queue_capacity: usize,
-    ) -> Result<Self, PoolBuildError> {
+    pub fn new(worker_count: usize, queue_capacity: usize) -> Result<Self, PoolBuildError> {
         if worker_count == 0 {
             return Err(PoolBuildError::ZeroWorkers);
         }
@@ -108,8 +103,7 @@ impl WorkerPool {
         let sender = self.sender.as_ref().ok_or(PoolError::ShuttingDown)?;
         let (result_sender, result_receiver) = mpsc::sync_channel(1);
         let job = Box::new(move || {
-            let result =
-                catch_unwind(AssertUnwindSafe(task)).map_err(|_| TaskError::Panicked);
+            let result = catch_unwind(AssertUnwindSafe(task)).map_err(|_| TaskError::Panicked);
             let _ = result_sender.send(result);
         });
 
@@ -198,10 +192,7 @@ mod tests {
             .unwrap();
 
         let queued = pool.submit(|| 2).unwrap();
-        assert!(matches!(
-            pool.submit(|| 3),
-            Err(PoolError::QueueFull)
-        ));
+        assert!(matches!(pool.submit(|| 3), Err(PoolError::QueueFull)));
 
         release_sender.send(()).unwrap();
         assert_eq!(running.join().unwrap(), 1);
