@@ -161,7 +161,9 @@ impl EventJournal {
     }
 
     pub fn topic(&self, topic: &Topic) -> impl Iterator<Item = &Event> {
-        self.events.iter().filter(move |event| &event.topic == topic)
+        self.events
+            .iter()
+            .filter(move |event| &event.topic == topic)
     }
 }
 
@@ -174,12 +176,7 @@ mod tests {
     use serde_json::json;
 
     fn event(id: &str, topic: &str, payload: serde_json::Value) -> NewEvent {
-        NewEvent::new(
-            id,
-            1_735_689_600_000,
-            Topic::new(topic).unwrap(),
-            payload,
-        )
+        NewEvent::new(id, 1_735_689_600_000, Topic::new(topic).unwrap(), payload)
     }
 
     #[test]
@@ -248,11 +245,7 @@ mod tests {
     fn serializes_events_as_json() {
         let mut journal = EventJournal::new();
         let appended = journal
-            .append(event(
-                "evt-1",
-                "system.started",
-                json!({"node": "local"}),
-            ))
+            .append(event("evt-1", "system.started", json!({"node": "local"})))
             .unwrap();
         let encoded = serde_json::to_string(appended).unwrap();
         assert!(encoded.contains("\"system.started\""));
