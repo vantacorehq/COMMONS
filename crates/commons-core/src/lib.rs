@@ -160,7 +160,7 @@ impl EventJournal {
         self.events.iter()
     }
 
-    pub fn topic(&self, topic: &Topic) -> impl Iterator<Item = &Event> {
+    pub fn topic<'a>(&'a self, topic: &'a Topic) -> impl Iterator<Item = &'a Event> + 'a {
         self.events
             .iter()
             .filter(move |event| &event.topic == topic)
