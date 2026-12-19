@@ -142,7 +142,11 @@ impl DurableJournal {
         frame.extend_from_slice(&checksum32(&record).to_le_bytes());
 
         let original_length = self.file.seek(SeekFrom::End(0))?;
-        if let Err(error) = self.file.write_all(&frame).and_then(|()| self.file.sync_data()) {
+        if let Err(error) = self
+            .file
+            .write_all(&frame)
+            .and_then(|()| self.file.sync_data())
+        {
             let _ = self.file.set_len(original_length);
             let _ = self.file.seek(SeekFrom::End(0));
             return Err(DurableJournalError::Io(error));
@@ -189,10 +193,7 @@ mod tests {
 
     fn path() -> std::path::PathBuf {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!(
-            "commons-journal-{}-{id}.wal",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("commons-journal-{}-{id}.wal", std::process::id()))
     }
 
     fn new_event(id: &str) -> NewEvent {
