@@ -104,10 +104,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn required_arg(
-    args: &mut impl Iterator<Item = String>,
-    name: &str,
-) -> Result<String, String> {
+fn required_arg(args: &mut impl Iterator<Item = String>, name: &str) -> Result<String, String> {
     args.next().ok_or_else(|| format!("missing {name}"))
 }
 
@@ -150,12 +147,10 @@ fn list_file_events(path: &str) -> Result<(), String> {
 }
 
 fn kv_put(path: &str, key: &str, value_json: &str) -> Result<(), String> {
-    let value = serde_json::from_str(value_json)
-        .map_err(|error| format!("invalid JSON value: {error}"))?;
+    let value =
+        serde_json::from_str(value_json).map_err(|error| format!("invalid JSON value: {error}"))?;
     let mut store = KvStore::open(path).map_err(|error| error.to_string())?;
-    let sequence = store
-        .put(key, value)
-        .map_err(|error| error.to_string())?;
+    let sequence = store.put(key, value).map_err(|error| error.to_string())?;
     println!("stored {key} at journal sequence {sequence}");
     Ok(())
 }
@@ -185,7 +180,9 @@ fn kv_scan(path: &str, prefix: &str) -> Result<(), String> {
 }
 
 fn parse_socket_address(value: &str) -> Result<SocketAddr, String> {
-    value.parse().map_err(|error| format!("invalid socket address: {error}"))
+    value
+        .parse()
+        .map_err(|error| format!("invalid socket address: {error}"))
 }
 
 fn kv_serve(address: &str, path: &str) -> Result<(), String> {
@@ -194,14 +191,8 @@ fn kv_serve(address: &str, path: &str) -> Result<(), String> {
     let actual = listener.local_addr().map_err(|error| error.to_string())?;
     println!("COMMONS KV listening on {actual} (loopback only)");
     println!("Press Ctrl+C to stop.");
-    KvServer::serve_until(
-        listener,
-        path,
-        4,
-        128,
-        Arc::new(AtomicBool::new(false)),
-    )
-    .map_err(|error| error.to_string())
+    KvServer::serve_until(listener, path, 4, 128, Arc::new(AtomicBool::new(false)))
+        .map_err(|error| error.to_string())
 }
 
 fn remote_client(address: &str) -> Result<KvClient, String> {
@@ -219,7 +210,10 @@ fn kv_remote_put(address: &str, key: &str, value_json: &str) -> Result<(), Strin
 }
 
 fn kv_remote_get(address: &str, key: &str) -> Result<(), String> {
-    match remote_client(address)?.get(key).map_err(|error| error.to_string())? {
+    match remote_client(address)?
+        .get(key)
+        .map_err(|error| error.to_string())?
+    {
         Some(value) => println!("{value}"),
         None => println!("null"),
     }
@@ -254,15 +248,20 @@ fn run_runtime_demo() -> Result<(), String> {
         .map_err(|error| error.to_string())?;
 
     println!("worker threads: {}", pool.worker_count());
-    println!("sum(1..=100000): {}", sum.join().map_err(|error| error.to_string())?);
-    println!("42 * 42: {}", product.join().map_err(|error| error.to_string())?);
+    println!(
+        "sum(1..=100000): {}",
+        sum.join().map_err(|error| error.to_string())?
+    );
+    println!(
+        "42 * 42: {}",
+        product.join().map_err(|error| error.to_string())?
+    );
     Ok(())
 }
 
 fn run_journal_demo() -> Result<(), String> {
     let mut journal = EventJournal::new();
-    let topic =
-        Topic::new("commons.demo.recorded").map_err(|error| error.to_string())?;
+    let topic = Topic::new("commons.demo.recorded").map_err(|error| error.to_string())?;
 
     for (id, payload) in [
         (
@@ -279,12 +278,7 @@ fn run_journal_demo() -> Result<(), String> {
         ),
     ] {
         journal
-            .append(NewEvent::new(
-                id,
-                1_735_689_600_000,
-                topic.clone(),
-                payload,
-            ))
+            .append(NewEvent::new(id, 1_735_689_600_000, topic.clone(), payload))
             .map_err(|error| error.to_string())?;
     }
 
