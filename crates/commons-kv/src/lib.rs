@@ -69,11 +69,7 @@ impl KvStore {
     }
 
     /// Insert or replace a value. Returns the journal sequence of the mutation.
-    pub fn put(
-        &mut self,
-        key: impl Into<String>,
-        value: Value,
-    ) -> Result<u64, KvError> {
+    pub fn put(&mut self, key: impl Into<String>, value: Value) -> Result<u64, KvError> {
         let key = key.into();
         validate_key(&key)?;
         let sequence = self.next_sequence();
@@ -169,7 +165,9 @@ mod tests {
             let mut store = KvStore::open(&path).unwrap();
             store.put("users/42", json!({"name": "Ada"})).unwrap();
             store.put("users/43", json!({"name": "Lin"})).unwrap();
-            store.put("users/42", json!({"name": "Ada Lovelace"})).unwrap();
+            store
+                .put("users/42", json!({"name": "Ada Lovelace"}))
+                .unwrap();
         }
 
         let store = KvStore::open(&path).unwrap();
