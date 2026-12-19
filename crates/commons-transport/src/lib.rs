@@ -141,9 +141,10 @@ fn handle_connection(
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
     let request_bytes = read_frame(&mut stream)?;
     let response = match serde_json::from_slice::<RequestEnvelope>(&request_bytes) {
-        Ok(envelope) if envelope.version != PROTOCOL_VERSION => {
-            Response::failure(format!("unsupported protocol version: {}", envelope.version))
-        }
+        Ok(envelope) if envelope.version != PROTOCOL_VERSION => Response::failure(format!(
+            "unsupported protocol version: {}",
+            envelope.version
+        )),
         Ok(envelope) => match store.lock() {
             Ok(mut guard) => match execute(envelope.request, &mut guard) {
                 Ok(value) => Response::success(value),
@@ -170,8 +171,9 @@ fn execute(request: Request, store: &mut KvStore) -> Result<Value, String> {
             .delete(&key)
             .map(Value::from)
             .map_err(|error| error.to_string()),
-        Request::ScanPrefix { prefix } => serde_json::to_value(store.scan_prefix(&prefix))
-            .map_err(|error| error.to_string()),
+        Request::ScanPrefix { prefix } => {
+            serde_json::to_value(store.scan_prefix(&prefix)).map_err(|error| error.to_string())
+        }
     }
 }
 
@@ -254,12 +256,14 @@ impl KvClient {
         }
         if !response.ok {
             return Err(TransportError::Remote(
-                response.error.unwrap_or_else(|| "unspecified server error".to_owned()),
+                response
+                    .error
+                    .unwrap_or_else(|| "unspecified server error".to_owned()),
             ));
         }
-        response.result.ok_or_else(|| {
-            TransportError::Remote("response omitted result".to_owned())
-        })
+        response
+            .result
+            .ok_or_else(|| TransportError::Remote("response omitted result".to_owned()))
     }
 }
 
@@ -320,18 +324,9 @@ mod tests {
         let (address, shutdown, server) = start_server(&path);
         let client = KvClient::new(address);
 
-        assert_eq!(
-            client.put("users/2", json!({"name": "Lin"})).unwrap(),
-            1
-        );
-        assert_eq!(
-            client.put("users/1", json!({"name": "Ada"})).unwrap(),
-            2
-        );
-        assert_eq!(
-            client.get("users/1").unwrap(),
-            Some(json!({"name": "Ada"}))
-        );
+        assert_eq!(client.put("users/2", json!({"name": "Lin"})).unwrap(), 1);
+        assert_eq!(client.put("users/1", json!({"name": "Ada"})).unwrap(), 2);
+        assert_eq!(client.get("users/1").unwrap(), Some(json!({"name": "Ada"})));
         assert_eq!(
             client.scan_prefix("users/").unwrap(),
             vec![
@@ -360,13 +355,7 @@ mod tests {
     fn rejects_non_loopback_listener() {
         let listener = TcpListener::bind("0.0.0.0:0").unwrap();
         let path = temp_path();
-        let result = KvServer::serve_until(
-            listener,
-            &path,
-            1,
-            1,
-            Arc::new(AtomicBool::new(true)),
-        );
+        let result = KvServer::serve_until(listener, &path, 1, 1, Arc::new(AtomicBool::new(true)));
         assert!(matches!(result, Err(TransportError::NonLoopbackBind)));
     }
 
@@ -384,8 +373,7 @@ mod tests {
         let payload = serde_json::to_vec(&envelope).unwrap();
         write_frame(&mut stream, &payload).unwrap();
 
-        let response: Response =
-            serde_json::from_slice(&read_frame(&mut stream).unwrap()).unwrap();
+        let response: Response = serde_json::from_slice(&read_frame(&mut stream).unwrap()).unwrap();
         assert!(!response.ok);
         assert!(response
             .error
