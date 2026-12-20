@@ -81,6 +81,8 @@ cargo run -p commons-cli -- kv-remote-scan 127.0.0.1:7000 users/
 cargo run -p commons-cli -- kv-remote-delete 127.0.0.1:7000 users/42
 ```
 
+The Rust `KvClient::transaction` API sends a non-empty batch of put/delete operations in one request. The server validates and commits the batch as one WAL record, returning its single journal sequence. Invalid batches do not partially apply. The complete request remains subject to the 1 MiB frame limit; see [the protocol specification](docs/protocol.md).
+
 **Network boundary:** the server refuses non-loopback bind addresses. The current protocol has no TLS, authentication, authorization or multi-host security model. It is intended for local process integration and protocol development, not public network exposure.
 
 ## Workspace layout
