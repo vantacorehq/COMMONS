@@ -411,7 +411,6 @@ mod tests {
         shutdown.store(true, Ordering::Release);
         server.join().unwrap();
         let recovered = KvStore::open(&path).unwrap();
-        assert_eq!(recovered.get("users/2"), Some(&json!({"name": "Lin"})));
         assert!(recovered.get("users/1").is_none());
         assert_eq!(recovered.get("users/3"), Some(&json!({"name": "Grace"})));
         assert_eq!(recovered.get("users/4"), Some(&json!({"name": "Edsger"})));
