@@ -23,6 +23,8 @@ pub enum DurableJournalError {
     Json(#[from] JsonError),
     #[error("journal record exceeds the configured size limit")]
     RecordTooLarge,
+    #[error("journal is poisoned after an unsuccessful append rollback; reopen it to recover")]
+    Poisoned,
     #[error("journal checksum mismatch at byte offset {offset}")]
     ChecksumMismatch { offset: u64 },
     #[error("invalid event sequence: expected {expected}, found {actual}")]
@@ -37,6 +39,7 @@ pub enum DurableJournalError {
 pub struct DurableJournal {
     file: File,
     journal: EventJournal,
+    poisoned: bool,
 }
 
 impl DurableJournal {
@@ -111,11 +114,14 @@ impl DurableJournal {
         }
         file.seek(SeekFrom::End(0))?;
 
-        Ok(Self { file, journal })
+        Ok(Self { file, journal, poisoned: false })
     }
 
     /// Append and sync one event before making it visible in memory.
     pub fn append(&mut self, event: NewEvent) -> Result<&Event, DurableJournalError> {
+        if self.poisoned {
+            return Err(DurableJournalError::Poisoned);
+        }
         let sequence = self.journal.validate_event(&event)?;
         let persisted = Event {
             sequence,
@@ -140,8 +146,14 @@ impl DurableJournal {
             .write_all(&frame)
             .and_then(|()| self.file.sync_data())
         {
-            let _ = self.file.set_len(original_length);
-            let _ = self.file.seek(SeekFrom::End(0));
+            let rollback = self
+                .file
+                .set_len(original_length)
+                .and_then(|()| self.file.sync_data())
+                .and_then(|()| self.file.seek(SeekFrom::End(0)).map(|_| ())); 
+            if rollback.is_err() {
+                self.poisoned = true;
+            }
             return Err(DurableJournalError::Io(error));
         }
 
