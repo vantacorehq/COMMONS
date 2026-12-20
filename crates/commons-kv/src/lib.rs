@@ -24,7 +24,10 @@ pub enum KvOperation {
 
 impl KvOperation {
     pub fn put(key: impl Into<String>, value: Value) -> Self {
-        Self::Put { key: key.into(), value }
+        Self::Put {
+            key: key.into(),
+            value,
+        }
     }
 
     pub fn delete(key: impl Into<String>) -> Self {
@@ -60,9 +63,15 @@ impl KvStore {
         for event in journal.iter() {
             match event.topic.as_str() {
                 PUT_TOPIC => {
-                    let key = event.payload.get("key").and_then(Value::as_str)
+                    let key = event
+                        .payload
+                        .get("key")
+                        .and_then(Value::as_str)
                         .ok_or(KvError::MalformedEvent(event.sequence))?;
-                    let value = event.payload.get("value").cloned()
+                    let value = event
+                        .payload
+                        .get("value")
+                        .cloned()
                         .ok_or(KvError::MalformedEvent(event.sequence))?;
                     validate_key(key)?;
                     index.insert(key.to_owned(), value);
@@ -74,7 +83,9 @@ impl KvStore {
                     index.remove(key);
                 }
                 TRANSACTION_TOPIC => {
-                    let operations = event.payload.as_array()
+                    let operations = event
+                        .payload
+                        .as_array()
                         .ok_or(KvError::MalformedEvent(event.sequence))?;
                     if operations.is_empty() {
                         return Err(KvError::MalformedEvent(event.sequence));
@@ -82,9 +93,13 @@ impl KvStore {
                     for operation in operations {
                         match operation.get("op").and_then(Value::as_str) {
                             Some("put") => {
-                                let key = operation.get("key").and_then(Value::as_str)
+                                let key = operation
+                                    .get("key")
+                                    .and_then(Value::as_str)
                                     .ok_or(KvError::MalformedEvent(event.sequence))?;
-                                let value = operation.get("value").cloned()
+                                let value = operation
+                                    .get("value")
+                                    .cloned()
                                     .ok_or(KvError::MalformedEvent(event.sequence))?;
                                 validate_key(key)?;
                                 index.insert(key.to_owned(), value);
@@ -161,10 +176,13 @@ impl KvStore {
             }
         }
 
-        let payload: Vec<Value> = operations.iter().map(|operation| match operation {
+        let payload: Vec<Value> = operations
+            .iter()
+            .map(|operation| match operation {
             KvOperation::Put { key, value } => json!({"op": "put", "key": key, "value": value}),
             KvOperation::Delete { key } => json!({"op": "delete", "key": key}),
-        }).collect();
+            })
+            .collect();
 
         let sequence = self.next_sequence();
         let event = NewEvent::new(
@@ -177,8 +195,12 @@ impl KvStore {
 
         for operation in operations {
             match operation {
-                KvOperation::Put { key, value } => { self.index.insert(key, value); }
-                KvOperation::Delete { key } => { self.index.remove(&key); }
+                KvOperation::Put { key, value } => {
+                    self.index.insert(key, value);
+                }
+                KvOperation::Delete { key } => {
+                    self.index.remove(&key);
+                }
             }
         }
         Ok(committed)
@@ -190,16 +212,23 @@ impl KvStore {
 
     /// Return matching entries in lexicographic key order.
     pub fn scan_prefix(&self, prefix: &str) -> Vec<(String, Value)> {
-        self.index.range(prefix.to_owned()..)
+        self.index
+            .range(prefix.to_owned()..)
             .take_while(|(key, _)| key.starts_with(prefix))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect()
     }
 
-    pub fn len(&self) -> usize { self.index.len() }
-    pub fn is_empty(&self) -> bool { self.index.is_empty() }
+    pub fn len(&self) -> usize {
+        self.index.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.index.is_empty()
+    }
 
-    fn next_sequence(&self) -> u64 { self.journal.len() as u64 + 1 }
+    fn next_sequence(&self) -> u64 {
+        self.journal.len() as u64 + 1
+    }
 }
 
 fn validate_key(key: &str) -> Result<(), KvError> {
@@ -210,8 +239,12 @@ fn validate_key(key: &str) -> Result<(), KvError> {
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
-        .as_millis().try_into().unwrap_or(u64::MAX)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .try_into()
+        .unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]
@@ -234,7 +267,9 @@ mod tests {
             let mut store = KvStore::open(&path).unwrap();
             store.put("users/42", json!({"name": "Ada"})).unwrap();
             store.put("users/43", json!({"name": "Lin"})).unwrap();
-            store.put("users/42", json!({"name": "Ada Lovelace"})).unwrap();
+            store
+                .put("users/42", json!({"name": "Ada Lovelace"}))
+                .unwrap();
         }
         let store = KvStore::open(&path).unwrap();
         assert_eq!(store.len(), 2);
@@ -264,7 +299,11 @@ mod tests {
         store.put("acct/20", json!(20)).unwrap();
         store.put("acct/10", json!(10)).unwrap();
         store.put("account/1", json!(1)).unwrap();
-        let keys: Vec<_> = store.scan_prefix("acct/").into_iter().map(|(key, _)| key).collect();
+        let keys: Vec<_> = store
+            .scan_prefix("acct/")
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
         assert_eq!(keys, vec!["acct/10", "acct/20"]);
         drop(store);
         fs::remove_file(path).unwrap();
@@ -287,11 +326,13 @@ mod tests {
         {
             let mut store = KvStore::open(&path).unwrap();
             store.put("users/old", json!(true)).unwrap();
-            let sequence = store.transaction([
-                KvOperation::put("users/1", json!({"name": "Ada"})),
-                KvOperation::put("users/2", json!({"name": "Lin"})),
-                KvOperation::delete("users/old"),
-            ]).unwrap();
+            let sequence = store
+                .transaction([
+                    KvOperation::put("users/1", json!({"name": "Ada"})),
+                    KvOperation::put("users/2", json!({"name": "Lin"})),
+                    KvOperation::delete("users/old"),
+                ])
+                .unwrap();
             assert_eq!(sequence, 2);
             assert_eq!(store.get("users/1").unwrap()["name"], "Ada");
             assert!(store.get("users/old").is_none());
