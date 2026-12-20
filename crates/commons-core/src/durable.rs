@@ -150,7 +150,7 @@ impl DurableJournal {
                 .file
                 .set_len(original_length)
                 .and_then(|()| self.file.sync_data())
-                .and_then(|()| self.file.seek(SeekFrom::End(0)).map(|_| ())); 
+                .and_then(|()| self.file.seek(SeekFrom::End(0)).map(|_| ()));
             if rollback.is_err() {
                 self.poisoned = true;
             }
@@ -208,6 +208,21 @@ mod tests {
             Topic::new("test.persisted").unwrap(),
             json!({"id": id}),
         )
+    }
+
+    #[test]
+    fn poisoned_journal_rejects_follow_up_appends() {
+        let path = path();
+        let mut journal = DurableJournal::open(&path).unwrap();
+        journal.poisoned = true;
+
+        assert!(matches!(
+            journal.append(new_event("blocked")),
+            Err(DurableJournalError::Poisoned)
+        ));
+        assert!(journal.is_empty());
+        drop(journal);
+        fs::remove_file(path).unwrap();
     }
 
     #[test]
