@@ -77,7 +77,10 @@ impl KvStore {
                     index.insert(key.to_owned(), value);
                 }
                 DELETE_TOPIC => {
-                    let key = event.payload.get("key").and_then(Value::as_str)
+                    let key = event
+                        .payload
+                        .get("key")
+                        .and_then(Value::as_str)
                         .ok_or(KvError::MalformedEvent(event.sequence))?;
                     validate_key(key)?;
                     index.remove(key);
@@ -105,7 +108,9 @@ impl KvStore {
                                 index.insert(key.to_owned(), value);
                             }
                             Some("delete") => {
-                                let key = operation.get("key").and_then(Value::as_str)
+                                let key = operation
+                                    .get("key")
+                                    .and_then(Value::as_str)
                                     .ok_or(KvError::MalformedEvent(event.sequence))?;
                                 validate_key(key)?;
                                 index.remove(key);
@@ -179,8 +184,8 @@ impl KvStore {
         let payload: Vec<Value> = operations
             .iter()
             .map(|operation| match operation {
-            KvOperation::Put { key, value } => json!({"op": "put", "key": key, "value": value}),
-            KvOperation::Delete { key } => json!({"op": "delete", "key": key}),
+                            KvOperation::Put { key, value } => json!({"op": "put", "key": key, "value": value}),
+                            KvOperation::Delete { key } => json!({"op": "delete", "key": key}),
             })
             .collect();
 
