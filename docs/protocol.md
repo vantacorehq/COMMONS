@@ -37,6 +37,24 @@ Supported operations:
 | `get` | `key` | `{ "found": true, "value": ... }` or `{ "found": false }` |
 | `delete` | `key` | Boolean indicating whether a key existed |
 | `scan_prefix` | `prefix` | Ordered array of `[key, value]` pairs |
+| `transaction` | `operations` | One journal sequence number for the entire batch |
+
+A transaction contains a non-empty array of `put` and `delete` operations:
+
+```json
+{
+  "version": 1,
+  "request": {
+    "op": "transaction",
+    "operations": [
+      { "op": "put", "key": "users/42", "value": { "name": "Ada" } },
+      { "op": "delete", "key": "users/old" }
+    ]
+  }
+}
+```
+
+The server validates every key before committing. The batch is persisted as one WAL event; the returned sequence identifies that single commit. Invalid or empty batches return an error and do not partially mutate the store. The 1 MiB frame limit applies to the complete transaction request.
 
 JSON `null` is a valid stored value. The explicit `found` field distinguishes it from a missing key.
 
