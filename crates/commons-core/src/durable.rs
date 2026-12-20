@@ -114,7 +114,11 @@ impl DurableJournal {
         }
         file.seek(SeekFrom::End(0))?;
 
-        Ok(Self { file, journal, poisoned: false })
+        Ok(Self {
+            file,
+            journal,
+            poisoned: false,
+        })
     }
 
     /// Append and sync one event before making it visible in memory.
