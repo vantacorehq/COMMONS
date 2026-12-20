@@ -390,8 +390,14 @@ mod tests {
             ])
             .unwrap();
         assert_eq!(transaction_sequence, 5);
-        assert_eq!(client.get("users/3").unwrap(), Some(json!({"name": "Grace"})));
-        assert_eq!(client.get("users/4").unwrap(), Some(json!({"name": "Edsger"})));
+        assert_eq!(
+            client.get("users/3").unwrap(),
+            Some(json!({"name": "Grace"}))
+        );
+        assert_eq!(
+            client.get("users/4").unwrap(),
+            Some(json!({"name": "Edsger"}))
+        );
         assert_eq!(client.get("users/2").unwrap(), None);
         assert!(matches!(
             client.transaction([KvOperation::put("", json!(1))]),
