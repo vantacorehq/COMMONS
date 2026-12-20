@@ -3,7 +3,7 @@
 //! The initial protocol intentionally binds to loopback only. It has no TLS or
 //! authentication and must not be exposed to untrusted networks.
 
-use commons_kv::KvStore;
+use commons_kv::{KvOperation, KvStore};
 use commons_runtime::{PoolError, WorkerPool};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -45,6 +45,14 @@ enum Request {
     Get { key: String },
     Delete { key: String },
     ScanPrefix { prefix: String },
+    Transaction { operations: Vec<WireOperation> },
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case")]
+enum WireOperation {
+    Put { key: String, value: Value },
+    Delete { key: String },
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -174,6 +182,19 @@ fn execute(request: Request, store: &mut KvStore) -> Result<Value, String> {
         Request::ScanPrefix { prefix } => {
             serde_json::to_value(store.scan_prefix(&prefix)).map_err(|error| error.to_string())
         }
+        Request::Transaction { operations } => {
+            let operations = operations
+                .into_iter()
+                .map(|operation| match operation {
+                    WireOperation::Put { key, value } => KvOperation::put(key, value),
+                    WireOperation::Delete { key } => KvOperation::delete(key),
+                })
+                .collect::<Vec<_>>();
+            store
+                .transaction(operations)
+                .map(Value::from)
+                .map_err(|error| error.to_string())
+        }
     }
 }
 
@@ -223,6 +244,24 @@ impl KvClient {
         let result = self.request(Request::Delete { key: key.into() })?;
         result.as_bool().ok_or_else(|| {
             TransportError::Remote("server returned an invalid delete result".to_owned())
+        })
+    }
+
+    /// Atomically apply a batch of mutations in one server-side WAL record.
+    pub fn transaction<I>(&self, operations: I) -> Result<u64, TransportError>
+    where
+        I: IntoIterator<Item = KvOperation>,
+    {
+        let operations = operations
+            .into_iter()
+            .map(|operation| match operation {
+                KvOperation::Put { key, value } => WireOperation::Put { key, value },
+                KvOperation::Delete { key } => WireOperation::Delete { key },
+            })
+            .collect();
+        let result = self.request(Request::Transaction { operations })?;
+        result.as_u64().ok_or_else(|| {
+            TransportError::Remote("server returned an invalid transaction sequence".to_owned())
         })
     }
 
@@ -343,11 +382,34 @@ mod tests {
             Err(TransportError::Remote(_))
         ));
 
+        let transaction_sequence = client
+            .transaction([
+                KvOperation::put("users/3", json!({"name": "Grace"})),
+                KvOperation::put("users/4", json!({"name": "Edsger"})),
+                KvOperation::delete("users/2"),
+            ])
+            .unwrap();
+        assert_eq!(transaction_sequence, 5);
+        assert_eq!(client.get("users/3").unwrap(), Some(json!({"name": "Grace"})));
+        assert_eq!(client.get("users/4").unwrap(), Some(json!({"name": "Edsger"})));
+        assert_eq!(client.get("users/2").unwrap(), None);
+        assert!(matches!(
+            client.transaction([KvOperation::put("", json!(1))]),
+            Err(TransportError::Remote(_))
+        ));
+        assert!(matches!(
+            client.transaction([]),
+            Err(TransportError::Remote(_))
+        ));
+
         shutdown.store(true, Ordering::Release);
         server.join().unwrap();
         let recovered = KvStore::open(&path).unwrap();
         assert_eq!(recovered.get("users/2"), Some(&json!({"name": "Lin"})));
         assert!(recovered.get("users/1").is_none());
+        assert_eq!(recovered.get("users/3"), Some(&json!({"name": "Grace"})));
+        assert_eq!(recovered.get("users/4"), Some(&json!({"name": "Edsger"})));
+        assert!(recovered.get("users/2").is_none());
         fs::remove_file(path).unwrap();
     }
 
