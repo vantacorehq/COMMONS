@@ -18,7 +18,7 @@ COMMONS is a Rust monorepo for infrastructure components that can be composed, t
 | `commons-runtime` | Bounded worker pool, backpressure and panic isolation | Fixed worker count; synchronous task submission |
 | `commons-transport` | Framed TCP protocol and remote KV client/server | Loopback only; no TLS or authentication |
 | `commons` CLI | Local and remote journal/KV operations plus runtime demo | Uses the same library APIs |
-| CI workflow | Formatting, Clippy and workspace tests | Workflow is configured; latest code still needs a successful run |
+| CI workflow | Formatting, Clippy and workspace tests | Runs on pushes, pull requests and manual dispatch |
 
 ## Quick start
 
