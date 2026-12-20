@@ -184,8 +184,8 @@ impl KvStore {
         let payload: Vec<Value> = operations
             .iter()
             .map(|operation| match operation {
-                            KvOperation::Put { key, value } => json!({"op": "put", "key": key, "value": value}),
-                            KvOperation::Delete { key } => json!({"op": "delete", "key": key}),
+                KvOperation::Put { key, value } => json!({"op": "put", "key": key, "value": value}),
+                KvOperation::Delete { key } => json!({"op": "delete", "key": key}),
             })
             .collect();
 
