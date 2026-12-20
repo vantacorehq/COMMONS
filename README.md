@@ -50,7 +50,7 @@ cargo run -p commons-cli -- kv-scan ./data.wal users/
 cargo run -p commons-cli -- kv-delete ./data.wal users/42
 ```
 
-The key-value engine rebuilds its sorted index by replaying the journal. Mutations are synchronized before the index is changed. Prefix scans are lexicographically ordered.
+The key-value engine rebuilds its sorted index by replaying the journal. Mutations are synchronized before the index is changed. Prefix scans are lexicographically ordered. Multi-key transactions validate every operation first and commit the complete operation list in one checksummed journal record, so recovery never observes a partially applied transaction. The Rust API exposes this through `KvStore::transaction` and `KvOperation::put` / `KvOperation::delete`.
 
 ### Bounded worker runtime
 
