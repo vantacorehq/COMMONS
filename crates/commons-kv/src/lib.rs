@@ -325,7 +325,10 @@ mod tests {
     fn rejects_empty_transaction() {
         let path = path();
         let mut store = KvStore::open(&path).unwrap();
-        assert!(matches!(store.transaction([]), Err(KvError::EmptyTransaction)));
+        assert!(matches!(
+            store.transaction([]),
+            Err(KvError::EmptyTransaction)
+        ));
         drop(store);
         fs::remove_file(path).unwrap();
     }
