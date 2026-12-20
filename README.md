@@ -1,5 +1,9 @@
 # COMMONS
 
+<p align="center">
+  <img src="docs/architecture.svg" alt="Local data platform" width="100%">
+</p>
+
 **A modular systems engineering workspace built around explicit contracts and reusable infrastructure.**
 
 COMMONS is a Rust monorepo for infrastructure components that can be composed, tested and operated independently. Its first working slice combines a validated event model, a checksummed file journal, an embedded key-value engine, a bounded worker runtime and a loopback TCP interface.
