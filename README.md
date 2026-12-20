@@ -14,7 +14,7 @@ COMMONS is a Rust monorepo for infrastructure components that can be composed, t
 |---|---|---|
 | `commons-core` | Validated topics, event model, ordered in-memory journal | Process-local journal is not persistent |
 | `DurableJournal` | Length-prefixed JSON frames, FNV-1a checksums, synchronous append and recovery | Single writer; local filesystem; no replication |
-| `commons-kv` | Ordered key-value index, put/get/delete and prefix scan | JSON values; no transactions or compaction |
+| `commons-kv` | Ordered key-value index, put/get/delete, prefix scan and atomic multi-key transactions | JSON values; no compaction |
 | `commons-runtime` | Bounded worker pool, backpressure and panic isolation | Fixed worker count; synchronous task submission |
 | `commons-transport` | Framed TCP protocol and remote KV client/server | Loopback only; no TLS or authentication |
 | `commons` CLI | Local and remote journal/KV operations plus runtime demo | Uses the same library APIs |
@@ -108,7 +108,7 @@ cargo run -p commons-cli -- kv-remote-delete 127.0.0.1:7000 users/42
 - The file journal is single-writer and does not implement cross-process locking.
 - FNV-1a detects accidental corruption; it is not a cryptographic authenticity mechanism.
 - The TCP server is loopback-only and unauthenticated; it must not be exposed to untrusted networks.
-- No replication, consensus, SQL layer, multi-record transactions, encryption at rest or log compaction is claimed.
+- No replication, consensus, SQL layer, encryption at rest or log compaction is claimed. KV transactions are atomic within one local journal record; they are not distributed transactions.
 
 ## Development checks
 
