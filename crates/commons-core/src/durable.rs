@@ -48,51 +48,44 @@ impl DurableJournal {
             .read(true)
             .write(true)
             .open(path)?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
-
+        // Recover one bounded frame at a time. Reading the whole journal here
+        // made startup memory proportional to the lifetime size of the log.
+        let file_length = file.metadata()?.len();
         let mut journal = EventJournal::new();
-        let mut offset = 0usize;
+        let mut offset = 0u64;
 
-        while offset < bytes.len() {
-            let remaining = bytes.len() - offset;
+        while offset < file_length {
+            let remaining = file_length - offset;
             if remaining < 4 {
                 break;
             }
 
-            let length = u32::from_le_bytes(
-                bytes[offset..offset + 4]
-                    .try_into()
-                    .expect("four-byte slice"),
-            ) as usize;
+            let mut length_bytes = [0u8; 4];
+            file.read_exact(&mut length_bytes)?;
+            let length = u32::from_le_bytes(length_bytes) as usize;
             if length > MAX_RECORD_BYTES {
                 return Err(DurableJournalError::RecordTooLarge);
             }
 
-            let frame_length = 4usize
-                .checked_add(length)
+            let frame_length = 4u64
+                .checked_add(length as u64)
                 .and_then(|value| value.checked_add(4))
                 .ok_or(DurableJournalError::RecordTooLarge)?;
             if remaining < frame_length {
                 break;
             }
 
-            let payload_start = offset + 4;
-            let payload_end = payload_start + length;
-            let checksum = u32::from_le_bytes(
-                bytes[payload_end..payload_end + 4]
-                    .try_into()
-                    .expect("four-byte checksum"),
-            );
-            let payload = &bytes[payload_start..payload_end];
+            let mut payload = vec![0u8; length];
+            file.read_exact(&mut payload)?;
+            let mut checksum_bytes = [0u8; 4];
+            file.read_exact(&mut checksum_bytes)?;
+            let checksum = u32::from_le_bytes(checksum_bytes);
 
-            if checksum != checksum32(payload) {
-                return Err(DurableJournalError::ChecksumMismatch {
-                    offset: offset as u64,
-                });
+            if checksum != checksum32(&payload) {
+                return Err(DurableJournalError::ChecksumMismatch { offset });
             }
 
-            let event: Event = serde_json::from_slice(payload)?;
+            let event: Event = serde_json::from_slice(&payload)?;
             let expected = journal.len() as u64 + 1;
             if event.sequence != expected {
                 return Err(DurableJournalError::InvalidSequence {
@@ -112,8 +105,8 @@ impl DurableJournal {
             offset += frame_length;
         }
 
-        if offset != bytes.len() {
-            file.set_len(offset as u64)?;
+        if offset != file_length {
+            file.set_len(offset)?;
             file.sync_data()?;
         }
         file.seek(SeekFrom::End(0))?;
