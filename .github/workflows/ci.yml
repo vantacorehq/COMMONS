@@ -33,3 +33,13 @@ jobs:
 
       - name: Run tests
         run: cargo test --workspace --all-features
+
+      - name: Run KV throughput and latency benchmark
+        run: cargo bench -p commons-kv --bench kv | tee commons-kv-benchmark.txt
+
+      - name: Upload KV benchmark measurements
+        uses: actions/upload-artifact@v4
+        with:
+          name: commons-kv-benchmarks
+          path: commons-kv-benchmark.txt
+          retention-days: 30
