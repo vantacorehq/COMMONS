@@ -10,3 +10,7 @@ description = "Embedded key-value engine backed by the COMMONS durable journal"
 commons-core = { path = "../commons-core" }
 serde_json.workspace = true
 thiserror.workspace = true
+
+[[bench]]
+name = "kv"
+harness = false
