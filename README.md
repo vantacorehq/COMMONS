@@ -122,11 +122,14 @@ The Rust `KvClient::transaction` API sends a non-empty batch of put/delete opera
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
+cargo bench -p commons-kv --bench kv
 ```
 
 ## Engineering standard
 
 New subsystems must ship executable behavior, tests, documentation, and explicit operational guarantees. Empty modules and placeholder implementations do not count as completed work.
+
+The KV benchmark measures one-record atomic batches, WAL replay into the ordered index, and preallocated-key lookups over 21 rounds. It reports p50/p99 latency and p50 throughput; CI archives the release output. These in-memory/filesystem-local measurements do not claim network or distributed-storage performance.
 
 ## License
 
