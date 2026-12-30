@@ -59,11 +59,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         store.transaction(operations)?;
     }
     let store = KvStore::open(&path)?;
+    let lookup_keys = (0..LOOKUPS)
+        .map(|index| format!("users/{:05}", index % KEYS))
+        .collect::<Vec<_>>();
     let mut lookup_samples = Vec::with_capacity(ROUNDS);
     for _ in 0..ROUNDS {
         let started = Instant::now();
-        for index in 0..LOOKUPS {
-            black_box(store.get(&format!("users/{:05}", index % KEYS)));
+        for key in &lookup_keys {
+            black_box(store.get(key));
         }
         lookup_samples.push(started.elapsed());
     }
