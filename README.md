@@ -1,5 +1,7 @@
 # COMMONS
 
+[![CI](https://github.com/vantacorehq/COMMONS/actions/workflows/ci.yml/badge.svg)](https://github.com/vantacorehq/COMMONS/actions/workflows/ci.yml) ![Rust](https://img.shields.io/badge/Rust-2021-DEA584?logo=rust&logoColor=white) ![Storage: WAL + KV](https://img.shields.io/badge/Storage-WAL%20%2B%20KV-003B57) ![License: MIT](https://img.shields.io/badge/License-MIT-8A7BDA)
+
 <p align="center">
   <img src="docs/architecture.svg" alt="Local data platform" width="100%">
 </p>
